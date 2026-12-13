@@ -2,6 +2,7 @@ from logging.config import fileConfig
 
 from alembic import context
 
+import backend.models  # noqa: F401
 from backend.core.config import get_settings
 from backend.db.base import Base
 from backend.db.session import engine
@@ -24,6 +25,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         render_as_batch=True,
         compare_type=True,
+        user_module_prefix="backend.db.types.",
     )
 
     with context.begin_transaction():
@@ -37,6 +39,7 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             render_as_batch=True,
             compare_type=True,
+            user_module_prefix="backend.db.types.",
         )
 
         with context.begin_transaction():
