@@ -42,3 +42,6 @@ Thumbs.db
 
 # Preserve empty directories
 !.gitkeep
+
+# Secrets
+/docs/secret_key.txt

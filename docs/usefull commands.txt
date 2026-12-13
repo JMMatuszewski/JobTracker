@@ -1,0 +1,40 @@
+1. Install packages
+
+uv add bokeh jinja2
+uv add fastapi "uvicorn[standard]" pydantic pydantic-settings httpx email-validator python-multipart
+uv add sqlalchemy alembic
+uv add "pwdlib[argon2]" pyjwt
+uv add pandas numpy
+uv add --dev ruff
+
+2. Verify dependencies:
+
+uv --version
+uv run python --version
+uv tree
+
+-after installing packages:
+uv tree --depth 1
+
+3.Configure Ruff
+
+uv run ruff check .
+uv run ruff check . --fix
+uv run ruff format .
+
+3. Github:
+git config --global user.name "JMMatuszewski"
+git config --global user.email "jmm.matuszewski.programista@gmail.com"
+
+git config --global user.name
+git config --global user.email
+
+git commit -m "initialize project structure and dependencies"
+
+git remote add origin https://github.com/JMMatuszewski/JobTracker.git
+git push -u origin main
+
+-In case of error with credentials:
+git credential-manager --version
+git config --global credential.helper manager
+"protocol=https`nhost=github.com`n`n" | git credential-manager erase
