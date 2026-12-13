@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=30, gt=0)
     refresh_token_expire_days: int = Field(default=7, gt=0)
 
+    # Application launcher
+    startup_timeout: float = Field(default=30.0, gt=0)
+    shutdown_timeout: float = Field(default=10.0, gt=0)
+
     @property
     def database_path(self) -> Path:
         return PROJECT_ROOT / "data" / "databases" / f"{self.environment.value}.db"
