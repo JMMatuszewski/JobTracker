@@ -150,7 +150,7 @@ def main() -> int:
 
         wait_for_service(
             service_name="backend",
-            url=f"{settings.api_url}/health",
+            url=f"{settings.api_url}/ready",
             process=processes["backend"],
             timeout=settings.startup_timeout,
         )

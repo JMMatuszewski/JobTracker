@@ -1,0 +1,2 @@
+# Testing strategy
+Stage I application implementation and basic smoke checks only. Stage II: user writes representative pytest and Playwright tests from assignments without solutions, AI reviews correctness, isolation, flakiness, fixtures, parametrization, locators, auto-waiting, web-first assertions, POM/components, parallel execution, traces and logs; compare reference implementations after user attempts. AI may generate repetitive tests only when requested. Stage III Docker/CI. Do not install test dependencies or populate tests yet.

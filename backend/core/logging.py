@@ -39,6 +39,8 @@ def configure_logging(service_name: str) -> None:
                     "encoding": "utf-8",
                 },
             },
+            # HTTPX info logs include submitted query parameters.
+            "loggers": {"httpx": {"level": "WARNING"}, "httpcore": {"level": "WARNING"}},
             "root": {
                 "level": settings.log_level,
                 "handlers": ["console", "file"],

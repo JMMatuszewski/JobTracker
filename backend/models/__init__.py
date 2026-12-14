@@ -5,3 +5,5 @@ __all__ = [
     "AuthSession",
     "User",
 ]
+
+from backend.models import tracking as tracking

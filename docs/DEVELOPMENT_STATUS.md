@@ -1,0 +1,19 @@
+# Development status
+
+Batch A: tracking models and migration, authentication/profile/session/admin endpoints, offer CRUD/history/dictionaries, recruitment CRUD/history/attachment upload/download, basic analytics and controlled network endpoint. Backend security hardening, repository/service extraction, advanced analytics, CSV/bulk operations, attachment cleanup and deterministic seed/reset remain pending. Do not deploy to production.
+
+Batch B: initial Bokeh interface for login/registration, dashboard, offer CRUD/history/duplicate/restore, recruitment CRUD, analytics count charts, profile/password/session management and administration. Per-document asynchronous HTTPX cookie jar; login is scoped to the Bokeh session, not persistent across browser reloads. Remember-me is passed to the backend but browser persistence is not implemented. Complex list fields use JSON text inputs. FullCalendar, attachment UI, autocomplete, advanced charts, polished layout, bulk operations, browser authentication integration and playground remain pending. Syntax compilation and initial Bokeh document construction passed in sandbox Bokeh 3.8.2; live API integration and Ruff were not verified (Ruff unavailable). No automated tests added.
+
+Batch C: standalone same-origin HTML playground served by Bokeh/Tornado, with browser-originated network requests proxied to controlled FastAPI endpoint. Disabled in production. Includes locators, dynamic DOM, actionability, mouse/keyboard, dialogs, frames, popup, files, shadow DOM, scrolling, storage, countdown and responsive exercises. Reset clears only playground browser storage. Database seed/reset, FullCalendar, main application visual polish and previously listed backend/frontend gaps remain pending. No automated tests added. Recruitment upload B008 fix is a manual one-line annotation change described in delivery instructions.
+
+Batch D (partial completion): structured offer/event editors, repeatable contract rows, dropdowns and checkbox groups, title/company search, status and availability filters, dashboard styling, salary midpoint statistics grouped by compatible units. No schema changes. Syntax and editor construction checked with Bokeh 3.8.2; live integration and Ruff not verified. FullCalendar, bulk/CSV, browser authentication persistence and hardening, deterministic seed/reset, attachment UI, remaining analytics and broader visual polish remain pending. Do not deploy to production. No automated tests added.
+
+Batch E: offline testing-only transactional seed/reset, fixed synthetic IDs, optional current-date anchor, migration-head readiness and launcher readiness gate. See TEST_DATA.md. No HTTP reset, attachment file cleanup, parallel isolation or frozen application clock yet. Existing security and feature gaps remain. No automated tests added.
+
+## Stage I stability verification (2026-12-14)
+
+The offer editor uses SessionAPI for POST and PUT. Earlier raw response diagnostics in the separate APIClient could not capture these failures. Unchanged three-field editor input returned 201 in testing. A single space in publication_date, expiration_date or experience_years reproduced 422. Historical browser requests lack field details, so their precise trigger remains unconfirmed.
+
+The shared offer/event editor trims single-line inputs and contract amounts before nullable conversion. Both HTTPX clients now share safe error reporting with field labels, status and request context. Session cookies and refresh remain per document. Duplicate offer URLs now return 409 at flush. Backend schema and migrations are unchanged.
+
+Manual Bokeh and HTTPX smoke checks against FastAPI in process using testing.db passed for minimal and populated creation, editing and clearing fields, invalid URL/date feedback, duplicate URL conflict and retry in the same document. Browser interaction and live server transport remain unverified. No reset or automated tests. Ruff formatting and checks passed.

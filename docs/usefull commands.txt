@@ -38,3 +38,7 @@ git push -u origin main
 git credential-manager --version
 git config --global credential.helper manager
 "protocol=https`nhost=github.com`n`n" | git credential-manager erase
+
+4. Verify conf after creating .env
+uv run python -c "from backend.core.config import get_settings; s = get_settings(); print(s.environment); print(s.database_url); print(s.api_url); print(s.frontend_url); print(s.playground_enabled); print(s.test_endpoints_enabled)"
+git check-ignore -v .env

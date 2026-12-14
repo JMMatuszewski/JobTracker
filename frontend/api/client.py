@@ -1,10 +1,12 @@
 import logging
+import re
 from typing import Any
 
 import httpx
 from pydantic import ValidationError
 
 from backend.core.config import get_settings
+from frontend.api.errors import response_error
 from frontend.api.exceptions import (
     APIConnectionError,
     APIResponseError,
@@ -29,36 +31,8 @@ class APIClient:
         endpoint: str,
         **kwargs: Any,
     ) -> httpx.Response:
-        url = f"{self.base_url}/{endpoint.lstrip('/')}"
-
-        logger.debug("Sending %s request to %s", method, url)
-
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.request(method, url, **kwargs)
-                response.raise_for_status()
-
-        except httpx.TimeoutException as exc:
-            logger.warning("API request timed out: %s", url)
-            raise APITimeoutError("Backend request timed out") from exc
-
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "API returned HTTP %s",
-                exc.response.status_code,
-            )
-            raise APIResponseError(exc.response.status_code) from exc
-
-        except httpx.RequestError as exc:
-            logger.warning("API communication failed: %s", url)
-            raise APIConnectionError("Backend communication failed") from exc
-
-        logger.debug(
-            "API response received: HTTP %s",
-            response.status_code,
-        )
-
-        return response
+        async with httpx.AsyncClient(base_url=self.base_url + "/", timeout=self.timeout) as client:
+            return await send(client, method, endpoint.lstrip("/"), **kwargs)
 
     async def get_health(self) -> HealthResponse:
         response = await self.request("GET", "/health")
@@ -69,3 +43,22 @@ class APIClient:
         except ValidationError as exc:
             logger.error("Invalid health response received")
             raise APIValidationError("Invalid backend response") from exc
+
+
+async def send(client: httpx.AsyncClient, method: str, path: str, **kwargs: Any) -> httpx.Response:
+    # Exclude query parameters and dynamic IDs, including session UUIDs.
+    endpoint = re.sub(r"/[0-9a-fA-F-]+(?=/|$)", "/{id}", path.partition("?")[0])
+    try:
+        response = await client.request(method, path, **kwargs)
+    except httpx.TimeoutException:
+        logger.warning("%s %s timed out", method, endpoint)
+        raise APITimeoutError("Connection timed out. Please try again.") from None
+    except httpx.RequestError:
+        logger.warning("%s %s connection failed", method, endpoint)
+        raise APIConnectionError("Cannot connect to the server. Please try again.") from None
+    if not response.is_success:
+        message = response_error(response)
+        logger.warning("%s %s HTTP %d: %s", method, endpoint, response.status_code, message)
+        raise APIResponseError(response.status_code, message)
+    logger.debug("%s %s HTTP %d", method, endpoint, response.status_code)
+    return response

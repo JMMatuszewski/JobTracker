@@ -7,6 +7,7 @@ from bokeh.server.server import Server
 
 from backend.core.config import get_settings
 from backend.core.logging import configure_logging
+from frontend.pages.playground.handlers import PlaygroundNetwork, PlaygroundPage, PlaygroundPopup
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +23,17 @@ def main() -> None:
         )
     )
 
+    patterns = []
+    if settings.playground_enabled:
+        patterns = [
+            (r"/playground/?", PlaygroundPage),
+            (r"/playground/popup", PlaygroundPopup),
+            (r"/playground/network", PlaygroundNetwork),
+        ]
+
     server = Server(
         {"/": application},
+        extra_patterns=patterns,
         address=settings.frontend_host,
         port=settings.frontend_port,
         allow_websocket_origin=[

@@ -13,9 +13,9 @@ class APITimeoutError(APIError):
 class APIResponseError(APIError):
     """The backend returned an unsuccessful HTTP status."""
 
-    def __init__(self, status_code: int) -> None:
+    def __init__(self, status_code: int, message: str = "Request failed") -> None:
         self.status_code = status_code
-        super().__init__(f"API returned HTTP {status_code}")
+        super().__init__(f"{message} (HTTP {status_code})")
 
 
 class APIValidationError(APIError):

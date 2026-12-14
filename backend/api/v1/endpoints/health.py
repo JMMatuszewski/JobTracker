@@ -1,11 +1,14 @@
 import logging
 
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.dependencies import DatabaseSession
-from backend.core.config import get_settings
+from backend.core.config import PROJECT_ROOT, get_settings
 from shared.schemas import HealthResponse, ReadinessResponse
 
 logger = logging.getLogger(__name__)
@@ -31,6 +34,13 @@ def readiness_check(
 ) -> ReadinessResponse:
     try:
         db.execute(text("SELECT 1")).scalar_one()
+        config = Config(str(PROJECT_ROOT / "alembic.ini"))
+        config.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
+        expected = set(ScriptDirectory.from_config(config).get_heads())
+        actual = set(MigrationContext.configure(db.connection()).get_current_heads())
+        if actual != expected:
+            logger.error("Database migration mismatch: actual=%s expected=%s", actual, expected)
+            raise HTTPException(503, "Database migrations required")
 
     except SQLAlchemyError as exc:
         logger.exception("Database readiness check failed")
