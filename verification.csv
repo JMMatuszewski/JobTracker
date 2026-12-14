@@ -1,0 +1,6 @@
+﻿Column1;Column2;Column3
+title;company;url
+CSV Verification A;Test Company;https://example.com/batch-g/001
+CSV Verification B;Test Company;https://example.com/batch-g/002
+Invalid URL;Test Company;invalid-url
+;Test Company;https://example.com/batch-g/003

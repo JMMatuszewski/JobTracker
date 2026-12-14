@@ -4,6 +4,7 @@ from bokeh.layouts import column, row
 from bokeh.models import CheckboxGroup, Div, Select, TextAreaInput, TextInput
 
 from frontend.components.event_times import TimeFields
+from frontend.components.suggestions import Tags, search_input
 
 OPTIONS = {
     "company_type": ["unknown", "direct employer", "recruitment agency", "outsourcing"],
@@ -35,7 +36,9 @@ OFFER_STATUS = [
 EVENT_STATUS = ["scheduled", "in progress", "completed", "rescheduled", "cancelled", "missed"]
 
 
-def build_editor(defaults, record, submit, message, button, *, offers=None):
+def build_editor(defaults, record, submit, message, button, *, offers=None, suggestions=None):
+    suggestions = suggestions or {}
+    offer_ids = {label: oid for oid, label in (offers or [])}
     widgets = {}
     fields = []
     contracts = []
@@ -50,10 +53,20 @@ def build_editor(defaults, record, submit, message, button, *, offers=None):
             fields.append(controls.layout)
             continue
         if key == "offer_id":
-            widget = Select(
-                title="Job offer",
-                options=[("", "Choose a job offer"), *offers],
-                value=str(value or ""),
+            widget = search_input(
+                key,
+                "Job offer (search title or company)",
+                list(offer_ids),
+                dict(offers).get(str(value), ""),
+            )
+            widget.width = 470
+            widget.min_characters = 0
+        elif key in ("company", "client_company", "location"):
+            widget = search_input(
+                key,
+                title,
+                suggestions.get("location" if key == "location" else "company", []),
+                value or "",
             )
         elif key in GROUPS:
             labels = GROUPS[key]
@@ -67,7 +80,11 @@ def build_editor(defaults, record, submit, message, button, *, offers=None):
             )
             widget = Select(title=title, options=options, value=str(value or ""))
         elif isinstance(default, list):
-            widget = TextInput(title=f"{title} (comma separated)", value=", ".join(value))
+            source = {"categories": "category", "seniorities": "seniority"}.get(key, "technology")
+            tags = Tags(key, title, suggestions.get(source, []), value, message)
+            widgets[key] = tags
+            fields.append(tags.layout)
+            continue
         elif key in ("description", "notes", "preparation", "feedback"):
             widget = TextAreaInput(title=title, value=str(value or ""), rows=4)
         else:
@@ -76,6 +93,11 @@ def build_editor(defaults, record, submit, message, button, *, offers=None):
         widget.name = key
         widgets[key] = widget
         fields.append(widget)
+    if "required_technologies" in widgets:
+        required = widgets["required_technologies"]
+        optional = widgets["optional_technologies"]
+        required.other = optional
+        optional.other = required
     contract_panel = column(sizing_mode="stretch_width")
 
     def add_contract(data=None):
@@ -110,7 +132,11 @@ def build_editor(defaults, record, submit, message, button, *, offers=None):
             payload = {}
             for key, widget in widgets.items():
                 default = defaults[key]
-                if isinstance(widget, TimeFields):
+                if isinstance(widget, Tags):
+                    if not widget.add():
+                        return
+                    value = list(widget.values)
+                elif isinstance(widget, TimeFields):
                     try:
                         value = widget.iso()
                     except ValueError as exc:
@@ -122,12 +148,12 @@ def build_editor(defaults, record, submit, message, button, *, offers=None):
                     value = (
                         widget.value if isinstance(widget, TextAreaInput) else widget.value.strip()
                     )
-                    if isinstance(default, list):
-                        value = [part.strip() for part in value.split(",") if part.strip()]
-                    elif key == "offer_id" and not value:
-                        message.text = "Job offer: Choose an offer."
-                        return
-                    elif key in ("offer_id", "attractiveness", "chance"):
+                    if key == "offer_id":
+                        if value not in offer_ids:
+                            message.text = "Job offer: Select a matching offer."
+                            return
+                        value = int(offer_ids[value])
+                    elif key in ("attractiveness", "chance"):
                         try:
                             value = int(value) if value else None
                         except ValueError:

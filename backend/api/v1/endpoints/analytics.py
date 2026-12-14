@@ -6,9 +6,9 @@ from sqlalchemy import select
 
 from backend.api.dependencies import DatabaseSession
 from backend.api.v1.endpoints.auth import CurrentUser
-from backend.api.v1.endpoints.job_offers import serialize
 from backend.models.tracking import JobOffer, RecruitmentEvent, StatusHistory
 from backend.services.analytics.salary import salary_summary
+from backend.services.offers import serialize
 from backend.utils.datetime import utc_now
 
 router = APIRouter(tags=["Analytics"])

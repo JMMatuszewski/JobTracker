@@ -4,30 +4,17 @@ from html import escape
 from uuid import uuid4
 
 from bokeh.layouts import column, row
-from bokeh.models import CustomJS, Div
+from bokeh.models import Div
 
 from frontend.api.session import SessionAPI
-
-DOWNLOAD = """
-const [name, encoded] = cb_obj.tags;
-if (name) {
-    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([bytes], {type:'application/octet-stream'}));
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    cb_obj.tags = [];
-}
-"""
+from frontend.components.downloads import download_channel
 
 
 def attachment_panel(eid: int, api: SessionAPI, run: Callable, button: Callable, message: Div):
     path = f"recruitment/{eid}/attachments"
     files = column(sizing_mode="stretch_width")
     confirm = column()
-    download = Div(visible=False)
-    download.js_on_change("tags", CustomJS(code=DOWNLOAD))
+    download = download_channel()
     upload = Div(name="upload_channel_" + uuid4().hex, visible=False)
 
     def load():

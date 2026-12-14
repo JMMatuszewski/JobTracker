@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from backend.api.dependencies import DatabaseSession
 from backend.api.v1.endpoints.auth import CurrentUser
-from backend.api.v1.endpoints.job_offers import columns, owned
 from backend.models.tracking import (
     Company,
     EventAttachment,
@@ -18,6 +17,7 @@ from backend.models.tracking import (
 )
 from backend.schemas.tracking import EventInput, EventTimes
 from backend.services.attachments import LIMIT, cleanup, safe_name, store, stored_file
+from backend.services.offers import columns, owned
 
 router = APIRouter(tags=["Recruitment"])
 INACTIVE = ("cancelled", "missed")

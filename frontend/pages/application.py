@@ -10,7 +10,6 @@ from bokeh.models import (
     DataTable,
     Div,
     PasswordInput,
-    Select,
     TableColumn,
     TextInput,
     Toggle,
@@ -19,50 +18,8 @@ from bokeh.plotting import figure
 
 from frontend.api.exceptions import APIError
 from frontend.api.session import SessionAPI
-from frontend.components.editors import build_editor
+from frontend.pages.offers import offers_page
 from frontend.pages.recruitment import recruitment_page
-
-STATUSES = [
-    "Saved",
-    "Applied",
-    "HR Interview",
-    "Technical Interview",
-    "Recruitment Task",
-    "Awaiting Decision",
-    "Offer Received",
-    "Accepted",
-    "Rejected",
-    "Withdrawn",
-    "Not Interested",
-]
-OFFER_FIELDS = {
-    "title": "",
-    "company": "",
-    "url": "",
-    "client_company": None,
-    "company_type": "unknown",
-    "location": "",
-    "address": "",
-    "description": "",
-    "source": "",
-    "publication_date": None,
-    "expiration_date": None,
-    "english": None,
-    "experience_years": None,
-    "recruitment_mode": "unknown",
-    "attractiveness": None,
-    "chance": None,
-    "notes": "",
-    "availability": "Unknown",
-    "status": "Saved",
-    "categories": [],
-    "seniorities": [],
-    "work_arrangements": [],
-    "employment_types": [],
-    "required_technologies": [],
-    "optional_technologies": [],
-    "contracts": [],
-}
 
 
 def initialize() -> None:
@@ -264,146 +221,8 @@ def initialize() -> None:
 
         request("GET", "analytics", render)
 
-    def editor(defaults, record, submit):
-        return build_editor(defaults, record, submit, message, button)
-
     def offers():
-        search = TextInput(title="Search title or company")
-        status_filter = Select(title="Application status", value="", options=["", *STATUSES])
-        availability_filter = Select(
-            title="Availability",
-            value="",
-            options=["", "Active", "Expired", "Withdrawn", "Unknown"],
-        )
-        deleted = Toggle(label="Show deleted")
-        page = 0
-        results = column(sizing_mode="stretch_width")
-
-        def load():
-            request(
-                "GET",
-                "job-offers",
-                render,
-                params={
-                    "q": search.value,
-                    "deleted": deleted.active,
-                    "offset": page * 50,
-                    "limit": 50,
-                    "status": status_filter.value,
-                    "availability": availability_filter.value,
-                },
-            )
-
-        def move(delta):
-            nonlocal page
-            page = max(0, page + delta)
-            load()
-
-        def edit(record=None):
-            record = record or {}
-            oid = record.get("id")
-
-            def submit(payload):
-                request(
-                    "PUT" if oid else "POST",
-                    f"job-offers/{oid}" if oid else "job-offers",
-                    lambda _: offers(),
-                    json=payload,
-                )
-
-            show(
-                Div(text="<h2>Offer editor</h2>"),
-                button("Back", offers),
-                editor(OFFER_FIELDS, record, submit),
-            )
-
-        def render(records):
-            source, grid = table(
-                records,
-                [
-                    "id",
-                    "title",
-                    "company",
-                    "location",
-                    "status",
-                    "availability",
-                    "attractiveness",
-                    "chance",
-                ],
-            )
-
-            def selected(callback):
-                if not source.selected.indices:
-                    message.text = "Select an offer first"
-                    return
-                callback(records[source.selected.indices[0]])
-
-            def history(record):
-                request(
-                    "GET",
-                    f"job-offers/{record['id']}/history",
-                    lambda data: show(
-                        button("Back", offers), table(data, ["status", "notes", "created_at"])[1]
-                    ),
-                )
-
-            def remove(record):
-                oid = record["id"]
-                show(
-                    Div(text="Confirm deletion of " + escape(record["title"])),
-                    button(
-                        "Confirm delete",
-                        lambda: request(
-                            "DELETE",
-                            f"job-offers/{oid}",
-                            lambda _: offers(),
-                            params={"permanent": deleted.active},
-                        ),
-                        "danger",
-                    ),
-                    button("Cancel", offers),
-                )
-
-            def duplicate(record):
-                copy = dict(record)
-                copy.pop("id", None)
-                copy["url"] = ""
-                edit(copy)
-
-            results.children = [
-                grid,
-                row(
-                    button("Edit", lambda: selected(edit)),
-                    button("Duplicate", lambda: selected(duplicate)),
-                    button("History", lambda: selected(history)),
-                    button("Delete", lambda: selected(remove), "danger"),
-                    button(
-                        "Restore",
-                        lambda: selected(
-                            lambda r: request(
-                                "POST", f"job-offers/{r['id']}/restore", lambda _: offers()
-                            )
-                        ),
-                    ),
-                ),
-                row(
-                    button("Previous", lambda: move(-1)),
-                    Div(text=f"Page {page + 1}"),
-                    button("Next", lambda: move(1)),
-                ),
-            ]
-
-        show(
-            Div(text="<h2>Job offers</h2>"),
-            row(search, status_filter, availability_filter),
-            row(
-                deleted,
-                button("Search", lambda: move(-page)),
-                button("Add offer", lambda: edit(), "primary"),
-            ),
-            results,
-        )
-        load()
+        offers_page(api, run, show, table, button, message)
 
     def recruitment():
         recruitment_page(api, run, show, table, button, message)

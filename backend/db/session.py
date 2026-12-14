@@ -5,6 +5,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.config import get_settings
+from backend.utils.names import normalized_name
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,10 @@ engine = create_engine(
 
 @event.listens_for(engine, "connect")
 def configure_sqlite(dbapi_connection, connection_record) -> None:
+    # SQLite NOCASE handles ASCII only.
+    dbapi_connection.create_function(
+        "fold_name", 1, lambda text: normalized_name(text).casefold(), deterministic=True
+    )
     cursor = dbapi_connection.cursor()
 
     try:

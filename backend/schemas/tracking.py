@@ -4,6 +4,11 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, EmailStr, Field, HttpUrl, model_validator
 
+from backend.utils.names import normalized_name
+
+Availability = Literal["Active", "Expired", "Withdrawn", "Unknown"]
+
+
 Status = Literal[
     "Saved",
     "Applied",
@@ -54,7 +59,7 @@ class OfferInput(BaseModel):
     attractiveness: int | None = Field(None, ge=1, le=5)
     chance: int | None = Field(None, ge=1, le=5)
     notes: str = ""
-    availability: Literal["Active", "Expired", "Withdrawn", "Unknown"] = "Unknown"
+    availability: Availability = "Unknown"
     status: Status = "Saved"
     categories: list[str] = Field(default_factory=list)
     seniorities: list[str] = Field(default_factory=list)
@@ -67,7 +72,16 @@ class OfferInput(BaseModel):
     @model_validator(mode="after")
     def consistency(self):
         self.title = self.title.strip()
-        self.company = self.company.strip()
+        self.company = normalized_name(self.company)
+        self.client_company = normalized_name(self.client_company or "") or None
+        for key in ("required_technologies", "optional_technologies", "categories", "seniorities"):
+            unique = {}
+            for name in getattr(self, key):
+                name = normalized_name(name) if "technologies" in key else name.strip()
+                if not name:
+                    raise ValueError("Empty list item")
+                unique.setdefault(name.casefold(), name)
+            setattr(self, key, list(unique.values()))
         if not self.title or not self.company:
             raise ValueError("Title and company required")
         if (
