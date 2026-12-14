@@ -4,6 +4,7 @@ from pathlib import Path
 from bokeh.application import Application
 from bokeh.application.handlers import ScriptHandler
 from bokeh.server.server import Server
+from tornado.web import StaticFileHandler
 
 from backend.core.config import get_settings
 from backend.core.logging import configure_logging
@@ -23,9 +24,11 @@ def main() -> None:
         )
     )
 
-    patterns = []
+    patterns = [
+        (r"/calendar/(.*)", StaticFileHandler, {"path": str(Path(__file__).with_name("calendar"))})
+    ]
     if settings.playground_enabled:
-        patterns = [
+        patterns += [
             (r"/playground/?", PlaygroundPage),
             (r"/playground/popup", PlaygroundPopup),
             (r"/playground/network", PlaygroundNetwork),

@@ -14,7 +14,7 @@ class SessionAPI:
             base_url=settings.api_url + "/", timeout=settings.api_request_timeout
         )
 
-    async def request(self, method: str, path: str, **kwargs: Any) -> Any:
+    async def response(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         path = path.lstrip("/")
         try:
             response = await send(self.client, method, path, **kwargs)
@@ -23,6 +23,10 @@ class SessionAPI:
                 raise
             await send(self.client, "POST", "auth/refresh")
             response = await send(self.client, method, path, **kwargs)
+        return response
+
+    async def request(self, method: str, path: str, **kwargs: Any) -> Any:
+        response = await self.response(method, path, **kwargs)
         try:
             return response.json() if response.content else None
         except ValueError:

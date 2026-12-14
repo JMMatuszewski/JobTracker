@@ -4,6 +4,7 @@ import argparse
 from datetime import UTC, datetime
 
 from backend.db.seed import ANCHOR, require_testing, reset_and_seed
+from backend.services.attachments import cleanup_testing
 
 
 def main() -> None:
@@ -23,6 +24,7 @@ def main() -> None:
     )
     with SessionLocal.begin() as db:
         reset_and_seed(db, anchor)
+    cleanup_testing()
     print(f"Testing database reset and seeded. Anchor: {anchor.isoformat()}")
 
 

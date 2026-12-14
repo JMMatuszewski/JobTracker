@@ -17,3 +17,18 @@ The offer editor uses SessionAPI for POST and PUT. Earlier raw response diagnost
 The shared offer/event editor trims single-line inputs and contract amounts before nullable conversion. Both HTTPX clients now share safe error reporting with field labels, status and request context. Session cookies and refresh remain per document. Duplicate offer URLs now return 409 at flush. Backend schema and migrations are unchanged.
 
 Manual Bokeh and HTTPX smoke checks against FastAPI in process using testing.db passed for minimal and populated creation, editing and clearing fields, invalid URL/date feedback, duplicate URL conflict and retry in the same document. Browser interaction and live server transport remain unverified. No reset or automated tests. Ruff formatting and checks passed.
+
+## Batch F - recruitment management (2026-12-14)
+
+Implemented local FullCalendar month/week/day navigation, status colors and legend, selection, drag and resize, synchronized table and editor, readable offer choices, Warsaw time controls, confirmed overlap warnings, times-only updates, event history and private attachment management. The testing reset now cleans generated testing attachments after commit. See ARCHITECTURE.md for dependency versions, ownership, file consistency and session limitations.
+
+Run from PowerShell in the existing migrated checkout after stopping any older launcher.
+
+```powershell
+$env:ENVIRONMENT = "testing"
+uv run python run.py
+```
+
+No new migration, npm setup or reseed is required. In Recruitment, select an event to edit it or open History or Attachments. Use the date of the seed anchor if the current month has no events.
+
+Manual Chrome verification against separate testing servers covered login, Dashboard, Job offers navigation, seeded table/calendar records, view and date navigation, creation from a slot and from Table, editing, drag, resize, reload persistence, overlap rollback/cancel/confirmation, history, file upload/download/deletion, oversize feedback, event cleanup, page re-entry and logout. Temporary smoke events and attachments were removed. Live HTTP checks covered invalid intervals, overlap on create, oversized upload, multiple files, filename handling and cross-user isolation. Manual Python checks covered Warsaw gap and fold conversion. The destructive reset and filesystem failure paths were not exercised. No automated tests added. Stage I remains in progress.

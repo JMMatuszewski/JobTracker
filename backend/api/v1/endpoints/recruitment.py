@@ -1,35 +1,48 @@
-from pathlib import Path
-from typing import Annotated
-from uuid import uuid4
+from typing import Annotated, Any
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from backend.api.dependencies import DatabaseSession
 from backend.api.v1.endpoints.auth import CurrentUser
 from backend.api.v1.endpoints.job_offers import columns, owned
-from backend.core.config import PROJECT_ROOT, get_settings
-from backend.models.tracking import EventAttachment, EventHistory, JobOffer, RecruitmentEvent
-from backend.schemas.tracking import EventInput
+from backend.models.tracking import (
+    Company,
+    EventAttachment,
+    EventHistory,
+    JobOffer,
+    RecruitmentEvent,
+)
+from backend.schemas.tracking import EventInput, EventTimes
+from backend.services.attachments import LIMIT, cleanup, safe_name, store, stored_file
 
 router = APIRouter(tags=["Recruitment"])
+INACTIVE = ("cancelled", "missed")
 
 
-def event_owned(db, user, eid):
-    event = db.get(RecruitmentEvent, eid)
+def event_owned(db: Session, user: CurrentUser, eid: int) -> RecruitmentEvent:
+    event = db.scalar(
+        select(RecruitmentEvent)
+        .join(JobOffer)
+        .where(RecruitmentEvent.id == eid, JobOffer.user_id == user.id)
+    )
     if not event:
         raise HTTPException(404, "Event not found")
-    owned(db, user, event.offer_id)
     return event
 
 
-def values(data):
-    out = data.model_dump()
-    out["meeting_url"] = str(data.meeting_url) if data.meeting_url else ""
-    out["email"] = str(data.email) if data.email else ""
-    return out
+@router.get("/recruitment/offers")
+def offer_choices(user: CurrentUser, db: DatabaseSession) -> list[dict[str, Any]]:
+    query = (
+        select(JobOffer.id, JobOffer.title, Company.name.label("company"))
+        .join(Company, Company.id == JobOffer.company_id)
+        .where(JobOffer.user_id == user.id, JobOffer.deleted_at.is_(None))
+        .order_by(Company.name, JobOffer.title)
+    )
+    return [dict(row) for row in db.execute(query).mappings()]
 
 
 @router.get("/recruitment")
@@ -45,33 +58,88 @@ def events(user: CurrentUser, db: DatabaseSession):
     ]
 
 
-@router.post("/recruitment", status_code=201)
-def create(data: EventInput, user: CurrentUser, db: DatabaseSession):
-    owned(db, user, data.offer_id)
-    event = RecruitmentEvent(**values(data))
-    db.add(event)
+def save(
+    db: Session,
+    user: CurrentUser,
+    data: EventTimes,
+    event: RecruitmentEvent | None,
+    confirm_overlap: bool,
+) -> dict[str, Any]:
+    changes = data.model_dump()
+    if isinstance(data, EventInput):
+        offer = owned(db, user, data.offer_id)
+        if offer.deleted_at:
+            raise HTTPException(404, "Offer not found")
+        changes.update(meeting_url=str(data.meeting_url or ""), email=str(data.email or ""))
+    before = {"start": event.start, "end": event.end} if event else None
+    status = changes.get("status", event.status if event else None)
+    if status not in INACTIVE and not confirm_overlap:
+        conflict = (
+            select(RecruitmentEvent.id)
+            .join(JobOffer)
+            .where(
+                JobOffer.user_id == user.id,
+                JobOffer.deleted_at.is_(None),
+                RecruitmentEvent.status.not_in(INACTIVE),
+                RecruitmentEvent.start < data.end,
+                RecruitmentEvent.end > data.start,
+            )
+        )
+        if event:
+            conflict = conflict.where(RecruitmentEvent.id != event.id)
+        if db.scalar(conflict.limit(1)) is not None:
+            raise HTTPException(409, "Schedule overlap")
+    if event is None:
+        event = RecruitmentEvent(**changes)
+        db.add(event)
+    else:
+        for key, value in changes.items():
+            setattr(event, key, value)
     db.flush()
-    db.add(EventHistory(event_id=event.id, snapshot=jsonable_encoder(columns(event))))
+    snapshot = columns(event)
+    if before:
+        snapshot["previous"] = before
+    db.add(EventHistory(event_id=event.id, snapshot=jsonable_encoder(snapshot)))
     db.commit()
     return columns(event)
+
+
+@router.post("/recruitment", status_code=201)
+def create(data: EventInput, user: CurrentUser, db: DatabaseSession, confirm_overlap: bool = False):
+    return save(db, user, data, None, confirm_overlap)
 
 
 @router.put("/recruitment/{eid}")
-def edit(eid: int, data: EventInput, user: CurrentUser, db: DatabaseSession):
-    event = event_owned(db, user, eid)
-    owned(db, user, data.offer_id)
-    for k, v in values(data).items():
-        setattr(event, k, v)
-    db.add(EventHistory(event_id=eid, snapshot=jsonable_encoder(columns(event))))
-    db.commit()
-    return columns(event)
+def edit(
+    eid: int,
+    data: EventInput,
+    user: CurrentUser,
+    db: DatabaseSession,
+    confirm_overlap: bool = False,
+):
+    return save(db, user, data, event_owned(db, user, eid), confirm_overlap)
+
+
+@router.patch("/recruitment/{eid}/times")
+def reschedule(
+    eid: int,
+    data: EventTimes,
+    user: CurrentUser,
+    db: DatabaseSession,
+    confirm_overlap: bool = False,
+):
+    return save(db, user, data, event_owned(db, user, eid), confirm_overlap)
 
 
 @router.delete("/recruitment/{eid}")
 def remove(eid: int, user: CurrentUser, db: DatabaseSession):
     event = event_owned(db, user, eid)
+    keys = list(
+        db.scalars(select(EventAttachment.storage_key).where(EventAttachment.event_id == eid))
+    )
     db.delete(event)
     db.commit()
+    cleanup(keys)
     return {"ok": True}
 
 
@@ -79,39 +147,17 @@ def remove(eid: int, user: CurrentUser, db: DatabaseSession):
 def history(eid: int, user: CurrentUser, db: DatabaseSession):
     event_owned(db, user, eid)
     return [
-        columns(h) for h in db.scalars(select(EventHistory).where(EventHistory.event_id == eid))
+        columns(h)
+        for h in db.scalars(
+            select(EventHistory).where(EventHistory.event_id == eid).order_by(EventHistory.id)
+        )
     ]
 
 
-def folder():
-    p = PROJECT_ROOT / "data" / "uploads" / get_settings().environment.value
-    p.mkdir(parents=True, exist_ok=True)
-    return p
-
-
 @router.post("/recruitment/{eid}/attachments")
-def upload(
-    eid: int,
-    user: CurrentUser,
-    db: DatabaseSession,
-    file: Annotated[UploadFile, File()],
-):
+def upload(eid: int, user: CurrentUser, db: DatabaseSession, file: Annotated[UploadFile, File()]):
     event_owned(db, user, eid)
-    content = file.file.read(10 * 1024 * 1024 + 1)
-    if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(413, "File too large")
-    key = uuid4().hex
-    path = folder() / key
-    path.write_bytes(content)
-    item = EventAttachment(
-        event_id=eid, filename=Path(file.filename or "file").name[:255], storage_key=key
-    )
-    db.add(item)
-    try:
-        db.commit()
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
+    item = store(db, eid, file.filename or "file", file.file.read(LIMIT + 1))
     return {"id": item.id, "filename": item.filename}
 
 
@@ -119,17 +165,38 @@ def upload(
 def attachments(eid: int, user: CurrentUser, db: DatabaseSession):
     event_owned(db, user, eid)
     return [
-        {"id": a.id, "filename": a.filename}
+        {"id": a.id, "filename": safe_name(a.filename)}
         for a in db.scalars(select(EventAttachment).where(EventAttachment.event_id == eid))
     ]
 
 
+def attachment(db: Session, user: CurrentUser, eid: int, aid: int) -> EventAttachment:
+    event_owned(db, user, eid)
+    item = db.get(EventAttachment, aid)
+    if not item or item.event_id != eid:
+        raise HTTPException(404, "Attachment not found")
+    return item
+
+
 @router.get("/recruitment/{eid}/attachments/{aid}")
 def download(eid: int, aid: int, user: CurrentUser, db: DatabaseSession):
-    event_owned(db, user, eid)
-    a = db.get(EventAttachment, aid)
-    if not a or a.event_id != eid or not (folder() / a.storage_key).is_file():
+    item = attachment(db, user, eid, aid)
+    path = stored_file(item.storage_key)
+    if not path:
         raise HTTPException(404, "Attachment not found")
     return FileResponse(
-        folder() / a.storage_key, filename=a.filename, media_type="application/octet-stream"
+        path,
+        filename=safe_name(item.filename),
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.delete("/recruitment/{eid}/attachments/{aid}")
+def delete_attachment(eid: int, aid: int, user: CurrentUser, db: DatabaseSession):
+    item = attachment(db, user, eid, aid)
+    key = item.storage_key
+    db.delete(item)
+    db.commit()
+    cleanup([key])
+    return {"ok": True}

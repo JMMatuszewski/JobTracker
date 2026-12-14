@@ -117,6 +117,9 @@ def field_error(item: dict[str, Any]) -> str:
     return f"{field}: {message}" if field else message
 
 
+OVERLAP = "This time overlaps another recruitment event."
+
+
 def response_error(response: httpx.Response) -> str:
     status = response.status_code
     if status >= 500:
@@ -134,6 +137,12 @@ def response_error(response: httpx.Response) -> str:
         if detail == "Empty dictionary value":
             return "Validation failed. Enter a nonblank name."
         return "Validation failed. Check the submitted fields."
+    if status == 409 and detail == "Schedule overlap":
+        return OVERLAP
+    if status == 413:
+        return "File too large. Maximum attachment size is 10 MiB."
+    if status == 404 and detail == "Attachment not found":
+        return "Attachment not found. The file may have been removed."
     if status == 409 and detail == "Duplicate offer URL":
         return "Conflict. URL: You already have an offer with this URL."
     if isinstance(detail, str) and detail in {

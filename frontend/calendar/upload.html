@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Upload attachment</title>
+<style>body{font:14px system-ui;margin:4px}input{max-width:100%}button{padding:5px 12px}</style>
+<label>Attachment (10 MiB max) <input type="file" id="file" data-testid="attachment-file"></label>
+<button id="upload" data-testid="attachment-upload">Upload</button>
+<div role="status" id="progress"></div>
+<script>
+const channel = parent.Bokeh.documents[0].get_model_by_name(location.hash.slice(1));
+const file = document.getElementById("file");
+const upload = document.getElementById("upload");
+const progress = document.getElementById("progress");
+upload.onclick = async () => {
+  const item = file.files[0];
+  if (!item) {progress.textContent = "Select a file first."; return;}
+  if (item.size > 10485760) {progress.textContent = "File too large. Maximum size is 10 MiB."; return;}
+  upload.disabled = true;
+  progress.textContent = "Uploading...";
+  try {
+    const encoded = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.readAsDataURL(item);
+    });
+    channel.tags = [item.name, encoded];
+  } catch {
+    progress.textContent = "Could not read the file.";
+    upload.disabled = false;
+  }
+};
+function reset() {
+  if (!channel.tags.length) {
+    progress.textContent = "";
+    upload.disabled = false;
+  }
+}
+channel.properties.tags.change.connect(reset);
+window.addEventListener("pagehide", () => channel.properties.tags.change.disconnect(reset), {once:true});
+</script>
+</html>

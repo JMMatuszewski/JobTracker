@@ -6,12 +6,13 @@ import httpx
 from pydantic import ValidationError
 
 from backend.core.config import get_settings
-from frontend.api.errors import response_error
+from frontend.api.errors import OVERLAP, response_error
 from frontend.api.exceptions import (
     APIConnectionError,
     APIResponseError,
     APITimeoutError,
     APIValidationError,
+    ScheduleOverlap,
 )
 from shared.schemas import HealthResponse
 
@@ -59,6 +60,7 @@ async def send(client: httpx.AsyncClient, method: str, path: str, **kwargs: Any)
     if not response.is_success:
         message = response_error(response)
         logger.warning("%s %s HTTP %d: %s", method, endpoint, response.status_code, message)
-        raise APIResponseError(response.status_code, message)
+        error = ScheduleOverlap if message == OVERLAP else APIResponseError
+        raise error(response.status_code, message)
     logger.debug("%s %s HTTP %d", method, endpoint, response.status_code)
     return response

@@ -18,6 +18,7 @@ from backend.models.tracking import (
     Technology,
 )
 from backend.schemas.tracking import OfferInput, Status
+from backend.services.attachments import cleanup, offer_files
 from backend.utils.datetime import utc_now
 
 router = APIRouter(tags=["Job offers"])
@@ -179,6 +180,7 @@ def edit(oid: int, data: OfferInput, user: CurrentUser, db: DatabaseSession):
 @router.delete("/job-offers/{oid}")
 def remove(oid: int, user: CurrentUser, db: DatabaseSession, permanent: bool = False):
     obj = owned(db, user, oid)
+    keys = offer_files(db, oid) if permanent else []
     if permanent:
         if not obj.deleted_at:
             raise HTTPException(409, "Soft delete first")
@@ -186,6 +188,7 @@ def remove(oid: int, user: CurrentUser, db: DatabaseSession, permanent: bool = F
     else:
         obj.deleted_at = utc_now()
     db.commit()
+    cleanup(keys)
     return {"ok": True}
 
 

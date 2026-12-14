@@ -1,3 +1,42 @@
+0. Program manual.
+
+uv run ruff format .
+uv run ruff check . --fix
+uv run ruff check .
+
+uv run python run.py
+
+- Initialize the testing environment
+$env:ENVIRONMENT = "testing"
+uv run alembic upgrade head
+uv run python -m scripts.reset_testing --confirm-reset --today
+
+-Whenever we need to restore the initial testing state, stop the application and execute:
+uv run python -m scripts.reset_testing --confirm-reset --today
+uv run python -m scripts.reset_testing --confirm-reset
+
+-To return to development, stop the application and execute:
+Remove-Item Env:ENVIRONMENT
+uv run python run.py
+
+-JobTracker Admins:
+tester
+other
+admin
+inactive
+password: JobTracker-test-2026!
+
+Accounts:
+test01@gmail.com
+Testtest#001
+
+jmm.matuszewski@gmail.com
+Jobtracker#job
+
+
+
+
+
 1. Install packages
 
 uv add bokeh jinja2
@@ -42,3 +81,4 @@ git config --global credential.helper manager
 4. Verify conf after creating .env
 uv run python -c "from backend.core.config import get_settings; s = get_settings(); print(s.environment); print(s.database_url); print(s.api_url); print(s.frontend_url); print(s.playground_enabled); print(s.test_endpoints_enabled)"
 git check-ignore -v .env
+ 

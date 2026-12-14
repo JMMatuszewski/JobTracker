@@ -20,6 +20,7 @@ from bokeh.plotting import figure
 from frontend.api.exceptions import APIError
 from frontend.api.session import SessionAPI
 from frontend.components.editors import build_editor
+from frontend.pages.recruitment import recruitment_page
 
 STATUSES = [
     "Saved",
@@ -62,22 +63,6 @@ OFFER_FIELDS = {
     "optional_technologies": [],
     "contracts": [],
 }
-EVENT_FIELDS = {
-    "offer_id": 0,
-    "title": "",
-    "kind": "other",
-    "status": "scheduled",
-    "start": "",
-    "end": "",
-    "mode": "unknown",
-    "meeting_url": None,
-    "address": "",
-    "contact_person": "",
-    "email": None,
-    "phone": "",
-    "preparation": "",
-    "feedback": "",
-}
 
 
 def initialize() -> None:
@@ -101,10 +86,12 @@ def initialize() -> None:
     user = {}
     busy = False
 
-    def run(action, success):
+    def run(action, success, failure=None):
         nonlocal busy
         if busy:
             message.text = "Please wait for the current request."
+            if failure:
+                failure(RuntimeError)
             return
         busy = True
         message.text = "Working…"
@@ -114,6 +101,7 @@ def initialize() -> None:
             try:
                 result = await action()
             except Exception as exc:
+                failure_type = type(exc)
                 error = (
                     str(exc)
                     if isinstance(exc, APIError)
@@ -124,6 +112,8 @@ def initialize() -> None:
                     nonlocal busy
                     busy = False
                     message.text = escape(error)
+                    if failure:
+                        failure(failure_type)
 
                 doc.add_next_tick_callback(finish_error)
             else:
@@ -139,7 +129,12 @@ def initialize() -> None:
         doc.add_next_tick_callback(execute)
 
     def button(label, callback, kind="default"):
-        widget = Button(label=label, button_type=kind, name=label.lower().replace(" ", "_"))
+        widget = Button(
+            label=label,
+            button_type=kind,
+            name=label.lower().replace(" ", "_"),
+            html_attributes={"data-testid": label.lower().replace(" ", "-")},
+        )
         widget.on_click(callback)
         return widget
 
@@ -411,61 +406,7 @@ def initialize() -> None:
         load()
 
     def recruitment():
-        def edit(record=None):
-            record = record or {}
-            eid = record.get("id")
-
-            def submit(payload):
-                request(
-                    "PUT" if eid else "POST",
-                    f"recruitment/{eid}" if eid else "recruitment",
-                    lambda _: recruitment(),
-                    json=payload,
-                )
-
-            show(
-                Div(
-                    text="<h2>Recruitment event</h2><p>Enter start/end as ISO datetime with offset, e.g. 2026-12-15T10:00:00+01:00.</p>"
-                ),
-                button("Back", recruitment),
-                editor(EVENT_FIELDS, record, submit),
-            )
-
-        def render(records):
-            source, grid = table(
-                records, ["id", "offer_id", "title", "kind", "status", "start", "end"]
-            )
-
-            def selected(callback):
-                if source.selected.indices:
-                    callback(records[source.selected.indices[0]])
-                else:
-                    message.text = "Select an event first"
-
-            def remove(record):
-                show(
-                    Div(text="Confirm event deletion"),
-                    button(
-                        "Confirm delete",
-                        lambda: request(
-                            "DELETE", f"recruitment/{record['id']}", lambda _: recruitment()
-                        ),
-                        "danger",
-                    ),
-                    button("Cancel", recruitment),
-                )
-
-            show(
-                Div(text="<h2>Recruitment events</h2>"),
-                row(
-                    button("Add event", lambda: edit(), "primary"),
-                    button("Edit event", lambda: selected(edit)),
-                    button("Delete event", lambda: selected(remove)),
-                ),
-                grid,
-            )
-
-        request("GET", "recruitment", render)
+        recruitment_page(api, run, show, table, button, message)
 
     def analytics():
         filters = {

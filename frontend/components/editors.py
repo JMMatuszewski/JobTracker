@@ -1,9 +1,9 @@
 """Structured Bokeh editors for offers and recruitment events."""
 
-from datetime import datetime
-
 from bokeh.layouts import column, row
 from bokeh.models import CheckboxGroup, Div, Select, TextAreaInput, TextInput
+
+from frontend.components.event_times import TimeFields
 
 OPTIONS = {
     "company_type": ["unknown", "direct employer", "recruitment agency", "outsourcing"],
@@ -35,7 +35,7 @@ OFFER_STATUS = [
 EVENT_STATUS = ["scheduled", "in progress", "completed", "rescheduled", "cancelled", "missed"]
 
 
-def build_editor(defaults, record, submit, message, button):
+def build_editor(defaults, record, submit, message, button, *, offers=None):
     widgets = {}
     fields = []
     contracts = []
@@ -44,7 +44,18 @@ def build_editor(defaults, record, submit, message, button):
         title = key.replace("_", " ").title()
         if key == "contracts":
             continue
-        if key in GROUPS:
+        if key in ("start", "end"):
+            controls = TimeFields(key, value)
+            widgets[key] = controls
+            fields.append(controls.layout)
+            continue
+        if key == "offer_id":
+            widget = Select(
+                title="Job offer",
+                options=[("", "Choose a job offer"), *offers],
+                value=str(value or ""),
+            )
+        elif key in GROUPS:
             labels = GROUPS[key]
             widget = CheckboxGroup(
                 labels=labels, active=[i for i, label in enumerate(labels) if label in value]
@@ -61,6 +72,7 @@ def build_editor(defaults, record, submit, message, button):
             widget = TextAreaInput(title=title, value=str(value or ""), rows=4)
         else:
             widget = TextInput(title=title, value="" if value is None else str(value))
+        widget.html_attributes = {"data-testid": "field-" + key}
         widget.name = key
         widgets[key] = widget
         fields.append(widget)
@@ -98,7 +110,13 @@ def build_editor(defaults, record, submit, message, button):
             payload = {}
             for key, widget in widgets.items():
                 default = defaults[key]
-                if key in GROUPS:
+                if isinstance(widget, TimeFields):
+                    try:
+                        value = widget.iso()
+                    except ValueError as exc:
+                        message.text = str(exc)
+                        return
+                elif key in GROUPS:
                     value = [widget.labels[i] for i in widget.active]
                 else:
                     value = (
@@ -106,22 +124,15 @@ def build_editor(defaults, record, submit, message, button):
                     )
                     if isinstance(default, list):
                         value = [part.strip() for part in value.split(",") if part.strip()]
+                    elif key == "offer_id" and not value:
+                        message.text = "Job offer: Choose an offer."
+                        return
                     elif key in ("offer_id", "attractiveness", "chance"):
                         try:
                             value = int(value) if value else None
                         except ValueError:
                             message.text = f"{widget.title}: Enter a whole number."
                             return
-                    elif key in ("start", "end"):
-                        try:
-                            dt = datetime.fromisoformat(value)
-                        except ValueError:
-                            message.text = f"{widget.title}: Enter a valid ISO date and time."
-                            return
-                        if dt.utcoffset() is None:
-                            message.text = f"{widget.title}: Include a timezone offset."
-                            return
-                        value = dt.isoformat()
                     elif default is None and not value:
                         value = None
                 payload[key] = value

@@ -90,7 +90,18 @@ class OfferInput(BaseModel):
         return self
 
 
-class EventInput(BaseModel):
+class EventTimes(BaseModel):
+    start: AwareDatetime
+    end: AwareDatetime
+
+    @model_validator(mode="after")
+    def dates(self):
+        if self.end < self.start:
+            raise ValueError("End precedes start")
+        return self
+
+
+class EventInput(EventTimes):
     offer_id: int
     title: str = Field(min_length=1, max_length=200)
     kind: Literal["HR", "technical", "live coding", "task", "manager", "follow-up", "other"] = (
@@ -99,8 +110,6 @@ class EventInput(BaseModel):
     status: Literal[
         "scheduled", "in progress", "completed", "rescheduled", "cancelled", "missed"
     ] = "scheduled"
-    start: AwareDatetime
-    end: AwareDatetime
     mode: Literal["online", "on-site", "mixed", "unknown"] = "unknown"
     meeting_url: HttpUrl | None = None
     address: str = ""
@@ -109,9 +118,3 @@ class EventInput(BaseModel):
     phone: str = ""
     preparation: str = ""
     feedback: str = ""
-
-    @model_validator(mode="after")
-    def dates(self):
-        if self.end < self.start:
-            raise ValueError("End precedes start")
-        return self

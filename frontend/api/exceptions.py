@@ -20,3 +20,7 @@ class APIResponseError(APIError):
 
 class APIValidationError(APIError):
     """The API response does not match the expected schema."""
+
+
+class ScheduleOverlap(APIResponseError):
+    """An event requires explicit confirmation."""
