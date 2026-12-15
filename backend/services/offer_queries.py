@@ -2,7 +2,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from backend.models.tracking import (
@@ -15,11 +15,12 @@ from backend.models.tracking import (
     OfferTechnology,
     Technology,
 )
+from backend.services.analytics.milestones import Focus, availability, indicators, milestones
 from backend.utils.datetime import utc_now
 from backend.utils.names import normalized_name
 
 
-class Filters(BaseModel):
+class CommonFilters(BaseModel):
     q: str = ""
     status: str = ""
     availability: str = ""
@@ -28,7 +29,12 @@ class Filters(BaseModel):
     seniority: str = ""
     arrangement: str = ""
     technology: str = ""
+    technology_role: Literal["either", "required", "optional"] = "either"
     contract: str = ""
+
+
+class Filters(CommonFilters):
+    focus: Focus = ""
     deleted: bool = False
     sort: Literal["newest", "oldest", "title", "company", "expiration"] = "newest"
 
@@ -57,15 +63,13 @@ def matching(uid: int, f: Filters) -> Select:
     if f.status:
         stmt = stmt.where(JobOffer.status == f.status)
     if f.availability:
-        effective = case(
-            (
-                (JobOffer.expiration_date < utc_now().date())
-                & (JobOffer.availability != "Withdrawn"),
-                "Expired",
-            ),
-            else_=JobOffer.availability,
+        stmt = stmt.where(availability(utc_now().date()) == f.availability)
+    if f.focus:
+        now = utc_now()
+        progress = milestones(uid, now)
+        stmt = stmt.outerjoin(progress, progress.c.offer_id == JobOffer.id).where(
+            indicators(progress, now)[f.focus]
         )
-        stmt = stmt.where(effective == f.availability)
     for model, value in (
         (OfferCategory, f.category),
         (OfferSeniority, f.seniority),
@@ -80,13 +84,14 @@ def matching(uid: int, f: Filters) -> Select:
                 )
             )
     if f.technology:
-        stmt = stmt.where(
-            JobOffer.id.in_(
-                select(OfferTechnology.offer_id)
-                .join(Technology)
-                .where(func.fold_name(Technology.name) == normalized_name(f.technology).casefold())
-            )
+        tech = (
+            select(OfferTechnology.offer_id)
+            .join(Technology)
+            .where(func.fold_name(Technology.name) == normalized_name(f.technology).casefold())
         )
+        if f.technology_role != "either":
+            tech = tech.where(OfferTechnology.required == (f.technology_role == "required"))
+        stmt = stmt.where(JobOffer.id.in_(tech))
     if f.contract:
         stmt = stmt.where(
             JobOffer.id.in_(select(Contract.offer_id).where(Contract.kind == f.contract))

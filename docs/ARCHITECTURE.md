@@ -30,3 +30,11 @@ Selection is local to the current page. Search applies changes, and filter edits
 The shared offer persistence service flushes without committing. Ordinary CRUD commits at the endpoint. Confirmed imports and bulk updates acquire a SQLite write transaction before checking current records. Strict imports commit once. Skip mode uses nested savepoints inside the outer transaction to isolate row constraint failures. Request cleanup rolls back unhandled failures. Shared validation messages exclude raw Pydantic inputs.
 
 GET /suggestions loads shared company and technology dictionaries plus the current user's own locations, categories and seniorities. The page caches these lists and searches them locally with at most 12 visible matches. Recruitment independently searches its user-scoped offer choices. Bokeh controls have semantic names and data-testid attributes. Locate native completion options by visible text within the named control.
+
+## Batch H - dashboard and analytics
+
+GET /api/v1/analytics/dashboard returns user-scoped indicator counts, recent status changes and upcoming events. The offer list and filtered export use the same dashboard predicates through the optional focus parameter. GET /api/v1/recruitment accepts upcoming=true for the scheduled seven-day window.
+
+GET /api/v1/analytics retains the legacy report fields. The Bokeh page sends include_offers=false to omit full records and retrieves autocomplete options through the existing suggestions endpoint. The API validates optional date bounds, date basis and rating values. CommonFilters and matching in offer_queries.py supply shared Batch G semantics. The analytics request cannot enable the deleted view.
+
+Backend services separate SQL history milestones, cohort retrieval, dashboard aggregates, market demand, salary, recruitment performance and ratings. The dashboard does not build the statistical report. Bokeh uses per-document asynchronous SessionAPI requests. Filter controls and tab containers persist while the visible report section refreshes. Other sections are built on demand. Local group selectors work from the response without further HTTP calls. Related plots and tables share ColumnDataSource objects while independent aggregates keep separate selections. See [ANALYTICS.md](ANALYTICS.md) for calculation definitions.

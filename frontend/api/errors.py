@@ -24,6 +24,7 @@ def response_error(response: httpx.Response) -> str:
         "Duplicate CSV headers",
         "Unsupported CSV headers",
         "CSV transaction rolled back",
+        "Invalid analytics dates",
         "Invalid selection",
         "Missing bulk value",
     }:

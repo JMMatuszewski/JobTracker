@@ -10,6 +10,7 @@ from frontend.components.downloads import download_channel
 from frontend.components.editors import GROUPS, OFFER_STATUS, OPTIONS, build_editor
 from frontend.components.offer_csv import download_csv, import_page
 from frontend.components.suggestions import search_input
+from frontend.pages.dashboard import INDICATORS
 
 OFFER_FIELDS = {
     "title": "",
@@ -42,7 +43,14 @@ OFFER_FIELDS = {
 
 
 def offers_page(
-    api: SessionAPI, run: Callable, show: Callable, table: Callable, button: Callable, message: Div
+    api: SessionAPI,
+    run: Callable,
+    show: Callable,
+    table: Callable,
+    button: Callable,
+    message: Div,
+    *,
+    focus: str = "",
 ) -> None:
     page = 0
     results = column(sizing_mode="stretch_width")
@@ -93,6 +101,13 @@ def offers_page(
         ("contract", "Contract type", ["B2B", "UoP", "UZ", "UoD", "Other"]),
     ):
         filters[key] = choose("filter_" + key, title, ["", *values])
+
+    filters["focus"] = choose(
+        "dashboard_focus",
+        "Dashboard selection",
+        [("", "All offers"), *[(k, v) for k, v in INDICATORS.items() if k != "total"]],
+    )
+    filters["focus"].value = focus
 
     def load(target=0):
         params = {k: w.value.strip() for k, w in filters.items()}
@@ -148,6 +163,7 @@ def offers_page(
                     sort,
                 ),
                 row(
+                    filters["focus"],
                     deleted,
                     size,
                     button("Search", load, "primary"),

@@ -3,7 +3,7 @@
 import argparse
 from datetime import UTC, datetime
 
-from backend.db.seed import ANCHOR, require_testing, reset_and_seed
+from backend.db.seed import ANCHOR, require_testing, reset_and_seed, seed_analytics
 from backend.services.attachments import cleanup_testing
 
 
@@ -12,6 +12,9 @@ def main() -> None:
     parser.add_argument("--confirm-reset", action="store_true", required=True)
     parser.add_argument(
         "--today", action="store_true", help="Use today's UTC date instead of the fixed anchor"
+    )
+    parser.add_argument(
+        "--analytics", action="store_true", help="Include the additional analytics examples"
     )
     args = parser.parse_args()
     require_testing()
@@ -24,6 +27,8 @@ def main() -> None:
     )
     with SessionLocal.begin() as db:
         reset_and_seed(db, anchor)
+        if args.analytics:
+            seed_analytics(db, anchor)
     cleanup_testing()
     print(f"Testing database reset and seeded. Anchor: {anchor.isoformat()}")
 

@@ -220,3 +220,100 @@ def reset_and_seed(db: Session, anchor: datetime = ANCHOR) -> None:
             )
         )
     db.flush()
+
+
+def seed_analytics(db: Session, anchor: datetime = ANCHOR) -> None:
+    """Optional extension of the testing seed in the caller's transaction."""
+    expected = require_testing()
+    if Path(db.get_bind().url.database).resolve() != expected.resolve():
+        raise RuntimeError("Unexpected database binding")
+    if anchor.tzinfo is None or anchor.utcoffset() is None:
+        raise ValueError("Anchor must be timezone aware")
+
+    # Days before the anchor, in chronological order.
+    journeys = [
+        [
+            (100, "Applied"),
+            (98, "HR Interview"),
+            (95, "Technical Interview"),
+            (90, "Offer Received"),
+            (87, "Accepted"),
+        ],
+        [(66, "Applied"), (65, "Saved"), (64, "Applied"), (62, "HR Interview"), (59, "Rejected")],
+        [(25, "Applied"), (18, "Withdrawn")],
+        [(16, "Applied")],
+        [(10, "Accepted")],
+        [(8, "Saved")],
+        [(6, "Applied"), (4, "Technical Interview"), (2, "Offer Received")],
+    ]
+    for index, journey in enumerate(journeys):
+        oid = 701 + index
+        created = anchor - timedelta(days=journey[0][0] + 2)
+        db.add(
+            JobOffer(
+                id=oid,
+                user_id=1,
+                company_id=1 + index % 2,
+                title=f"Analytics example {oid}",
+                url=f"https://example.com/analytics/{oid}",
+                location="Sample City",
+                company_type="direct employer",
+                address="",
+                description="",
+                notes="",
+                source="Analytics profile",
+                publication_date=created.date() if index != 5 else None,
+                expiration_date=(anchor + timedelta(days=2)).date() if index == 5 else None,
+                english="C1" if index % 2 else None,
+                experience_years=None if index == 2 else index,
+                recruitment_mode="online",
+                attractiveness=[5, 3, 2, None, 1, 5, 4][index],
+                chance=[4, 3, 1, 2, None, 5, 4][index],
+                availability="Active",
+                status=journey[-1][1],
+                created_at=created,
+                updated_at=anchor - timedelta(days=journey[-1][0]),
+            )
+        )
+        db.flush()
+        db.add_all(
+            StatusHistory(offer_id=oid, status=status, created_at=anchor - timedelta(days=days))
+            for days, status in journey
+        )
+        db.add_all(
+            [
+                OfferCategory(offer_id=oid, value="Development" if index % 2 else "Testing"),
+                OfferSeniority(offer_id=oid, value="Senior" if index % 2 else "Junior"),
+                OfferArrangement(offer_id=oid, value="hybrid"),
+                OfferEmployment(offer_id=oid, value="part-time"),
+                OfferTechnology(offer_id=oid, technology_id=3 if index % 2 else 4, required=True),
+                OfferTechnology(offer_id=oid, technology_id=5, required=False),
+            ]
+        )
+        if index == 0:
+            db.add(OfferCategory(offer_id=oid, value="Development"))
+        if index < 6:
+            db.add(
+                Contract(
+                    offer_id=oid,
+                    kind="B2B",
+                    currency="EUR",
+                    basis="net",
+                    period="hourly",
+                    minimum=None if index == 5 else 90 + 20 * index,
+                    maximum=None if index == 4 else 110 + 20 * index,
+                )
+            )
+        if index == 0:
+            db.add(
+                Contract(
+                    offer_id=oid,
+                    kind="UoP",
+                    currency="EUR",
+                    basis="gross",
+                    period="monthly",
+                    minimum=4000,
+                    maximum=5000,
+                )
+            )
+    db.flush()

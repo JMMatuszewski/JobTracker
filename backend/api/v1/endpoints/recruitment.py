@@ -16,8 +16,10 @@ from backend.models.tracking import (
     RecruitmentEvent,
 )
 from backend.schemas.tracking import EventInput, EventTimes
+from backend.services.analytics.queries import upcoming_query
 from backend.services.attachments import LIMIT, cleanup, safe_name, store, stored_file
 from backend.services.offers import columns, owned
+from backend.utils.datetime import utc_now
 
 router = APIRouter(tags=["Recruitment"])
 INACTIVE = ("cancelled", "missed")
@@ -46,7 +48,12 @@ def offer_choices(user: CurrentUser, db: DatabaseSession) -> list[dict[str, Any]
 
 
 @router.get("/recruitment")
-def events(user: CurrentUser, db: DatabaseSession):
+def events(user: CurrentUser, db: DatabaseSession, upcoming: bool = False):
+    if upcoming:
+        return [
+            columns(e)
+            for e in db.scalars(upcoming_query(user.id, utc_now()).order_by(RecruitmentEvent.start))
+        ]
     return [
         columns(e)
         for e in db.scalars(

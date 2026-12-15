@@ -14,10 +14,11 @@ from bokeh.models import (
     TextInput,
     Toggle,
 )
-from bokeh.plotting import figure
 
 from frontend.api.exceptions import APIError
 from frontend.api.session import SessionAPI
+from frontend.pages.analytics import analytics_page
+from frontend.pages.dashboard import dashboard_page
 from frontend.pages.offers import offers_page
 from frontend.pages.recruitment import recruitment_page
 
@@ -155,8 +156,8 @@ def initialize() -> None:
         user.update(data)
         navigation.children = [
             button("Dashboard", dashboard),
-            button("Job offers", offers),
-            button("Recruitment", recruitment),
+            button("Job offers", lambda: offers()),
+            button("Recruitment", lambda: recruitment()),
             button("Analytics", analytics),
             button("Profile", profile),
             Div(text='<a href="/playground" target="_blank">Automation Playground</a>'),
@@ -194,94 +195,20 @@ def initialize() -> None:
         return source, widget
 
     def dashboard():
-        def render(data):
-            cards = row(
-                *[
-                    Div(
-                        text=f"<h3>{escape(key.title())}</h3><h2>{data.get(key, 0)}</h2>",
-                        width=180,
-                        styles={
-                            "background-color": "#edf3f8",
-                            "padding": "12px",
-                            "border-radius": "8px",
-                            "color": "#17334b",
-                        },
-                    )
-                    for key in ("total", "active", "applied", "upcoming")
-                ]
-            )
-            attention = Div(
-                text="<h3>Needs attention</h3>"
-                + "".join(
-                    f"<p>{escape(key.replace(chr(95), chr(32)).title())}: {len(ids)}</p>"
-                    for key, ids in data.get("attention", {}).items()
-                )
-            )
-            show(Div(text="<h2>Dashboard</h2>"), cards, attention)
+        request(
+            "GET",
+            "analytics/dashboard",
+            lambda data: dashboard_page(data, show, offers, recruitment),
+        )
 
-        request("GET", "analytics", render)
+    def offers(focus=""):
+        offers_page(api, run, show, table, button, message, focus=focus)
 
-    def offers():
-        offers_page(api, run, show, table, button, message)
-
-    def recruitment():
-        recruitment_page(api, run, show, table, button, message)
+    def recruitment(upcoming=False):
+        recruitment_page(api, run, show, table, button, message, upcoming=upcoming)
 
     def analytics():
-        filters = {
-            key: TextInput(title=key.title())
-            for key in ("category", "technology", "status", "location")
-        }
-        charts = column(sizing_mode="stretch_width")
-
-        def render(data):
-            plots = []
-            for key, counts in {**data.get("counts", {}), "funnel": data.get("funnel", {})}.items():
-                if not counts:
-                    continue
-                labels = list(counts)
-                source = ColumnDataSource({"label": labels, "count": list(counts.values())})
-                plot = figure(
-                    x_range=labels,
-                    height=280,
-                    title=key.replace("_", " ").title(),
-                    tools="pan,wheel_zoom,box_zoom,reset,save,hover",
-                    tooltips=[("Category", "@label"), ("Count", "@count")],
-                    sizing_mode="stretch_width",
-                )
-                plot.vbar(x="label", top="count", width=0.8, source=source)
-                plot.xaxis.major_label_orientation = 0.8
-                plots.append(plot)
-            salaries = data.get("salary_summary", [])
-            if salaries:
-                plots.extend(
-                    [
-                        Div(
-                            text="<h3>Salary range midpoint statistics</h3><p>Grouped by contract, currency, basis and period. Only complete ranges included.</p>"
-                        ),
-                        table(
-                            salaries,
-                            ["kind", "currency", "basis", "period", "count", "median", "q1", "q3"],
-                        )[1],
-                    ]
-                )
-            charts.children = plots or [Div(text="No matching data")]
-
-        def load():
-            request(
-                "GET",
-                "analytics",
-                render,
-                params={key: widget.value for key, widget in filters.items()},
-            )
-
-        show(
-            Div(text="<h2>Analytics</h2>"),
-            row(*filters.values()),
-            button("Apply filters", load),
-            charts,
-        )
-        load()
+        analytics_page(api, run, show, button, message)
 
     def profile():
         def render(data):

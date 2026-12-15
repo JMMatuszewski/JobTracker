@@ -83,18 +83,28 @@ def calendar_frame(events: list[dict], state: dict, action: Callable):
 
 
 def recruitment_page(
-    api: SessionAPI, run: Callable, show: Callable, table: Callable, button: Callable, message: Div
+    api: SessionAPI,
+    run: Callable,
+    show: Callable,
+    table: Callable,
+    button: Callable,
+    message: Div,
+    *,
+    upcoming: bool = False,
 ) -> None:
     state = {"view": "dayGridMonth", "date": datetime.now(UTC).isoformat()}
-    mode = "Calendar"
+    mode = "Table" if upcoming else "Calendar"
     offers = {}
     events = {}
     warning = column(name="schedule_warning", sizing_mode="stretch_width")
     heading = Div(text="<h2>Recruitment</h2>All times in Europe/Warsaw")
 
+    if upcoming:
+        heading.text += " | Scheduled in the next 7 days"
+
     async def load():
         jobs = await api.request("GET", "recruitment/offers")
-        return jobs, await api.request("GET", "recruitment")
+        return jobs, await api.request("GET", "recruitment", params={"upcoming": upcoming})
 
     def refresh(notice=""):
         def ready(data):
@@ -256,6 +266,13 @@ def recruitment_page(
             button("Add event", edit, "primary"),
             button("Refresh", refresh),
         )
+        if upcoming:
+            controls.children.append(
+                button(
+                    "Show all events",
+                    lambda: recruitment_page(api, run, show, table, button, message),
+                )
+            )
         records = list(events.values())
         if mode == "Calendar":
             panel = calendar_frame(records, state, action)

@@ -1,95 +1,65 @@
-from collections import Counter
-from datetime import timedelta
+from typing import Annotated, Any
 
-from fastapi import APIRouter
-from sqlalchemy import select
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict
 
 from backend.api.dependencies import DatabaseSession
 from backend.api.v1.endpoints.auth import CurrentUser
-from backend.models.tracking import JobOffer, RecruitmentEvent, StatusHistory
+from backend.services.analytics.dashboard import dashboard
+from backend.services.analytics.market import market
+from backend.services.analytics.queries import AnalyticsFilters, load_sample
+from backend.services.analytics.ratings import ratings
+from backend.services.analytics.recruitment import outcomes, recruitment
 from backend.services.analytics.salary import salary_summary
-from backend.services.offers import serialize
 from backend.utils.datetime import utc_now
 
 router = APIRouter(tags=["Analytics"])
+
+
+class AnalyticsResponse(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    total: int
+    active: int
+    applied: int
+    upcoming: int
+    date_basis: str
+    counts: dict[str, dict[str, int]]
+    comparisons: dict[str, Any]
+    salary_summary: list[dict]
+    funnel: dict[str, int]
+    recruitment: dict[str, Any]
+    ratings: dict[str, Any]
+    offers: list[dict]
+    attention: dict[str, list[int]]
+
+
+@router.get("/analytics/dashboard")
+def indicators(user: CurrentUser, db: DatabaseSession):
+    return dashboard(db, user.id, utc_now())
 
 
 @router.get("/analytics")
 def analytics(
     user: CurrentUser,
     db: DatabaseSession,
-    category: str = "",
-    technology: str = "",
-    status: str = "",
-    location: str = "",
-):
-    rows = [
-        serialize(db, o)
-        for o in db.scalars(
-            select(JobOffer).where(JobOffer.user_id == user.id, JobOffer.deleted_at.is_(None))
-        )
-    ]
-    rows = [
-        r
-        for r in rows
-        if (not category or category in r["categories"])
-        and (
-            not technology or technology in r["required_technologies"] + r["optional_technologies"]
-        )
-        and (not status or r["status"] == status)
-        and (not location or r["location"] == location)
-    ]
-    ids = [r["id"] for r in rows]
-    history = list(db.scalars(select(StatusHistory).where(StatusHistory.offer_id.in_(ids))))
-    counts = {
-        key: dict(
-            Counter(
-                v for r in rows for v in (r[key] if isinstance(r[key], list) else [r[key]]) if v
-            )
-        )
-        for key in [
-            "categories",
-            "seniorities",
-            "work_arrangements",
-            "location",
-            "source",
-            "required_technologies",
-            "optional_technologies",
-            "status",
-        ]
-    }
-    funnel = {
-        s: len({h.offer_id for h in history if h.status == s}) for s in {h.status for h in history}
-    }
-    now = utc_now()
-    upcoming = list(
-        db.scalars(
-            select(RecruitmentEvent).where(
-                RecruitmentEvent.offer_id.in_(ids),
-                RecruitmentEvent.start >= now,
-                RecruitmentEvent.start <= now + timedelta(days=7),
-                RecruitmentEvent.status == "scheduled",
-            )
-        )
+    filters: Annotated[AnalyticsFilters, Depends()],
+    include_offers: bool = True,
+) -> AnalyticsResponse:
+    sample = load_sample(db, user.id, filters, utc_now())
+    results = outcomes(sample)
+    performance = recruitment(sample, results)
+    funnel = performance.pop("funnel")
+    return AnalyticsResponse(
+        total=len(sample.offers),
+        active=sum(o["availability"] == "Active" for o in sample.offers),
+        applied=funnel["Applied"],
+        upcoming=sample.upcoming,
+        date_basis=sample.basis,
+        **market(sample.offers),
+        salary_summary=salary_summary(sample.offers, sample.progress, sample.basis),
+        funnel=funnel,
+        recruitment=performance,
+        ratings=ratings(sample.offers, results),
+        offers=sample.offers if include_offers else [],
+        attention=sample.attention,
     )
-    return {
-        "salary_summary": salary_summary(rows),
-        "total": len(rows),
-        "active": sum(r["availability"] == "Active" for r in rows),
-        "applied": funnel.get("Applied", 0),
-        "upcoming": len(upcoming),
-        "counts": counts,
-        "funnel": funnel,
-        "offers": rows,
-        "attention": {
-            "expiring": [
-                r["id"]
-                for r in rows
-                if r["expiration_date"]
-                and now.date() <= r["expiration_date"] <= now.date() + timedelta(days=3)
-            ],
-            "high_rated": [
-                r["id"] for r in rows if (r["attractiveness"] or 0) >= 4 and r["status"] == "Saved"
-            ],
-        },
-    }
