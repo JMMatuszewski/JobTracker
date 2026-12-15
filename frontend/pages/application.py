@@ -2,20 +2,21 @@ import asyncio
 from html import escape
 
 from bokeh.document import without_document_lock
+from bokeh.events import DocumentReady
 from bokeh.io import curdoc
 from bokeh.layouts import column, row
 from bokeh.models import (
     Button,
     ColumnDataSource,
+    CustomJS,
     DataTable,
     Div,
-    PasswordInput,
     TableColumn,
     TextInput,
-    Toggle,
 )
 
-from frontend.api.exceptions import APIError
+from backend.core.config import get_settings
+from frontend.api.exceptions import APIError, APIResponseError
 from frontend.api.session import SessionAPI
 from frontend.pages.analytics import analytics_page
 from frontend.pages.dashboard import dashboard_page
@@ -26,7 +27,10 @@ from frontend.pages.recruitment import recruitment_page
 def initialize() -> None:
     doc = curdoc()
     doc.title = "JobTracker"
-    api = SessionAPI()
+    context = doc.session_context
+    state = context.request.jobtracker
+    state.documents.add(context.id)
+    api = SessionAPI(state)
     message = Div(name="notification")
     body = column(sizing_mode="stretch_width")
     navigation = row(sizing_mode="stretch_width")
@@ -59,6 +63,7 @@ def initialize() -> None:
             try:
                 result = await action()
             except Exception as exc:
+                expired = isinstance(exc, APIResponseError) and exc.status_code == 401
                 failure_type = type(exc)
                 error = (
                     str(exc)
@@ -69,6 +74,11 @@ def initialize() -> None:
                 def finish_error():
                     nonlocal busy
                     busy = False
+                    if expired:
+                        ended()
+                        return
+                    if not user:
+                        show(button("Retry", lambda: request("GET", "users/me", signed_in)))
                     message.text = escape(error)
                     if failure:
                         failure(failure_type)
@@ -79,6 +89,9 @@ def initialize() -> None:
                 def finish():
                     nonlocal busy
                     busy = False
+                    if not state.valid:
+                        ended()
+                        return
                     message.text = "Done"
                     success(result)
 
@@ -102,55 +115,16 @@ def initialize() -> None:
     def show(*widgets):
         body.children = list(widgets)
 
-    def login_page():
+    def ended():
+        user.clear()
         navigation.children = []
-        username = TextInput(title="Username or email", name="login_username")
-        password = PasswordInput(title="Password", name="login_password")
-        remember = Toggle(label="Remember me")
+        show()
+        message.text = '<a data-testid="session-expired" href="/account/login">Session ended. Sign in again.</a>'
+        message.tags = ["ended"]
 
-        def login():
-            payload = {
-                "username": username.value.strip(),
-                "password": password.value,
-                "remember_me": remember.active,
-            }
-            password.value = ""
-            request("POST", "auth/login", signed_in, json=payload)
-
-        show(
-            Div(text="<h2>Sign in</h2>"),
-            username,
-            password,
-            remember,
-            button("Login", login, "primary"),
-            button("Register", registration),
-        )
-
-    def registration():
-        username = TextInput(title="Username")
-        email = TextInput(title="Email")
-        password = PasswordInput(title="Password (at least 12 characters)")
-        confirmation = PasswordInput(title="Confirm password")
-
-        def submit():
-            payload = {
-                "username": username.value.strip(),
-                "email": email.value.strip(),
-                "password": password.value,
-                "confirmation": confirmation.value,
-            }
-            password.value = confirmation.value = ""
-            request("POST", "auth/register", lambda _: login_page(), json=payload)
-
-        show(
-            Div(text="<h2>Registration</h2>"),
-            username,
-            email,
-            password,
-            confirmation,
-            button("Create account", submit, "primary"),
-            button("Back to login", login_page),
-        )
+    message.js_on_change(
+        "tags", CustomJS(code="if(cb_obj.tags[0]==='ended') location.replace('/account/expired')")
+    )
 
     def signed_in(data):
         user.update(data)
@@ -160,19 +134,17 @@ def initialize() -> None:
             button("Recruitment", lambda: recruitment()),
             button("Analytics", analytics),
             button("Profile", profile),
-            Div(text='<a href="/playground" target="_blank">Automation Playground</a>'),
         ]
+        if get_settings().playground_enabled:
+            navigation.children.append(
+                Div(text='<a href="/playground" target="_blank">Automation Playground</a>')
+            )
         if user.get("is_admin"):
             navigation.children.append(button("Administration", administration))
         navigation.children.append(
-            button("Logout", lambda: request("POST", "auth/logout", logged_out))
+            Div(text='<a data-testid="logout" href="/account/logout">Logout</a>')
         )
         dashboard()
-
-    def logged_out(_):
-        user.clear()
-        api.client.cookies.clear()
-        login_page()
 
     def table(records, fields):
         source = ColumnDataSource(
@@ -214,19 +186,6 @@ def initialize() -> None:
         def render(data):
             username = TextInput(title="Username", value=data["username"])
             email = TextInput(title="Email", value=data["email"])
-            current = PasswordInput(title="Current password")
-            password = PasswordInput(title="New password")
-            confirmation = PasswordInput(title="Confirm password")
-
-            def change():
-                payload = {
-                    "current_password": current.value,
-                    "password": password.value,
-                    "confirmation": confirmation.value,
-                }
-                current.value = password.value = confirmation.value = ""
-                request("POST", "users/me/password", logged_out, json=payload)
-
             show(
                 Div(text="<h2>Profile</h2>"),
                 username,
@@ -240,10 +199,9 @@ def initialize() -> None:
                         json={"username": username.value.strip(), "email": email.value.strip()},
                     ),
                 ),
-                current,
-                password,
-                confirmation,
-                button("Change password", change),
+                Div(
+                    text='<a data-testid="change-password" href="/account/password">Change password</a>'
+                ),
                 button("Manage sessions", sessions),
             )
 
@@ -253,16 +211,52 @@ def initialize() -> None:
         def render(records):
             source, grid = table(
                 records,
-                ["id", "created_at", "expires_at", "revoked_at", "user_agent", "ip_address"],
+                [
+                    "current",
+                    "state",
+                    "created_at",
+                    "last_used_at",
+                    "expires_at",
+                    "revoked_at",
+                    "user_agent",
+                    "ip_address",
+                ],
             )
 
+            grid.name = "sessions"
+            grid.html_attributes = {"data-testid": "sessions-table"}
+            current = next((i + 1 for i, item in enumerate(records) if item["current"]), None)
+            confirmation = row()
+
+            def confirm(sid: str):
+                confirmation.children = [
+                    button(
+                        "Confirm revocation",
+                        lambda: request("DELETE", f"users/me/sessions/{sid}", lambda _: sessions()),
+                        "danger",
+                    ),
+                    button("Cancel", sessions),
+                ]
+
             def revoke():
-                if source.selected.indices:
-                    sid = records[source.selected.indices[0]]["id"]
-                    request("DELETE", f"users/me/sessions/{sid}", lambda _: sessions())
+                if len(source.selected.indices) != 1:
+                    message.text = "Select one active session."
+                    return
+                item = records[source.selected.indices[0]]
+                if item["current"] or item["state"] != "active":
+                    message.text = "Select another active session. Use Logout for this session."
+                    return
+                confirm(item["id"])
 
             show(
-                button("Back to profile", profile), grid, button("Revoke session", revoke, "danger")
+                button("Back to profile", profile),
+                Div(
+                    text=f'<strong data-testid="current-session">Current session is row {current}</strong>'
+                ),
+                grid,
+                button("Revoke session", revoke, "danger"),
+                button("Revoke all other sessions", lambda: confirm("others"), "danger"),
+                confirmation,
             )
 
         request("GET", "users/me/sessions", render)
@@ -303,8 +297,33 @@ def initialize() -> None:
 
         request("GET", "admin/users", render)
 
-    def cleanup(_context):
+    async def check_session():
+        if busy or not user:
+            return
+        try:
+            await api.request("GET", "users/me")
+        except APIResponseError as exc:
+            if exc.status_code == 401:
+                ended()
+        except APIError:
+            message.text = "Backend unavailable. Please try again."
+
+    doc.add_periodic_callback(check_session, 30000)
+
+    def cleanup(session_context):
+        state.documents.discard(session_context.id)
         asyncio.get_running_loop().create_task(api.client.aclose())
 
     doc.on_session_destroyed(cleanup)
-    login_page()
+    # Wait until the browser can receive a redirect on revoked credentials.
+    doc.on_event(DocumentReady, lambda event: request("GET", "users/me", signed_in))
+    doc.js_on_event(
+        DocumentReady,
+        CustomJS(
+            code="""
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) location.reload()
+        })
+    """
+        ),
+    )

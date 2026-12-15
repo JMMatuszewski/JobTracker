@@ -1,6 +1,7 @@
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -45,9 +46,19 @@ class Settings(BaseSettings):
 
     # Security
     secret_key: SecretStr = Field(min_length=32)
-    jwt_algorithm: str = "HS256"
+    jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = Field(default=30, gt=0)
     refresh_token_expire_days: int = Field(default=7, gt=0)
+    public_origin: str | None = None
+    access_seconds: int | None = Field(None, gt=0)
+    session_seconds: int | None = Field(None, gt=0)
+    login_window_seconds: int = Field(300, gt=0)
+    login_account_limit: int = Field(8, gt=0)
+    login_ip_limit: int = Field(40, gt=0)
+
+    @property
+    def origin(self) -> str:
+        return self.public_origin or self.frontend_url
 
     # Application launcher
     startup_timeout: float = Field(default=30.0, gt=0)

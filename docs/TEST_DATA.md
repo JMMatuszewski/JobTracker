@@ -15,3 +15,8 @@ When explicitly selected, the extension adds tester offers 701 through 707. Filt
 - Three interviews, two recorded offers after application, one acceptance after application, one rejection and one withdrawal. Response and interview durations are 2, 4 and 2 days. Terminal intervals are 13, 7 and 7 days.
 - B2B EUR net hourly has four complete midpoints (100, 120, 140, 160), a minimum-only contract, a maximum-only contract and one missing offer. UoP EUR gross monthly has a separate midpoint of 4,500. Offer 703 lacks experience. The hourly mean and median are 130, quartiles are 115 and 145, IQR is 30 and population deviation is approximately 22.3607.
 - Four Testing and four Development memberships across seven offers. One offer belongs to both. One attractiveness value and one chance value are missing on different offers.
+
+
+## Batch I authentication
+
+Existing seed identities and passwords are unchanged. Apply migration 91dc120abef1 before starting the servers. No reset is required. Use separate disposable registrations for password and activation checks. See [AUTHENTICATION.md](AUTHENTICATION.md) for short lifetime overrides, login limits and the required header on direct API mutations.

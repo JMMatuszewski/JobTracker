@@ -141,6 +141,8 @@ def main() -> int:
                 "-m",
                 "uvicorn",
                 "backend.main:app",
+                "--no-proxy-headers",
+                "--no-access-log",
                 "--host",
                 settings.backend_host,
                 "--port",
@@ -162,7 +164,7 @@ def main() -> int:
 
         wait_for_service(
             service_name="frontend",
-            url=settings.frontend_url,
+            url=f"{settings.frontend_url}/account/login",
             process=processes["frontend"],
             timeout=settings.startup_timeout,
         )

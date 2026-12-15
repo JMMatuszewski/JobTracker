@@ -24,6 +24,7 @@ engine = create_engine(
     },
     pool_pre_ping=True,
     echo=False,
+    hide_parameters=True,
 )
 
 

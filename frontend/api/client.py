@@ -50,6 +50,7 @@ async def send(client: httpx.AsyncClient, method: str, path: str, **kwargs: Any)
     # Exclude query parameters and dynamic IDs, including session UUIDs.
     endpoint = re.sub(r"/[0-9a-fA-F-]+(?=/|$)", "/{id}", path.partition("?")[0])
     try:
+        kwargs["headers"] = {**kwargs.get("headers", {}), "X-JobTracker": "api"}
         response = await client.request(method, path, **kwargs)
     except httpx.TimeoutException:
         logger.warning("%s %s timed out", method, endpoint)

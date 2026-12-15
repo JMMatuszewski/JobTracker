@@ -38,3 +38,8 @@ GET /api/v1/analytics/dashboard returns user-scoped indicator counts, recent sta
 GET /api/v1/analytics retains the legacy report fields. The Bokeh page sends include_offers=false to omit full records and retrieves autocomplete options through the existing suggestions endpoint. The API validates optional date bounds, date basis and rating values. CommonFilters and matching in offer_queries.py supply shared Batch G semantics. The analytics request cannot enable the deleted view.
 
 Backend services separate SQL history milestones, cohort retrieval, dashboard aggregates, market demand, salary, recruitment performance and ratings. The dashboard does not build the statistical report. Bokeh uses per-document asynchronous SessionAPI requests. Filter controls and tab containers persist while the visible report section refreshes. Other sections are built on demand. Local group selectors work from the response without further HTTP calls. Related plots and tables share ColumnDataSource objects while independent aggregates keep separate selections. See [ANALYTICS.md](ANALYTICS.md) for calculation definitions.
+
+
+## Batch I - browser authentication
+
+[AUTHENTICATION.md](AUTHENTICATION.md) supersedes the earlier document-only cookie design. Same-origin Tornado forms and a Bokeh AuthProvider connect one HttpOnly browser handle to a process-local credential pair. Each document uses a private HTTPX client and shares the login's serialization lock. The initial authenticated load waits for DocumentReady. FastAPI owns identity, authorization, absolute expiry and atomic refresh rotation. Direct API mutations require the X-JobTracker header with value api. The launcher's frontend readiness probe uses /account/login. Deploy one frontend process and keep the API private.

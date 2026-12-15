@@ -57,6 +57,7 @@ def response_error(response: httpx.Response) -> str:
     }:
         return detail
     return {
+        429: "Too many login attempts. Please wait and try again.",
         401: "Authentication required. Please sign in again.",
         403: "You do not have permission for this action.",
         409: "Conflict. Check for duplicate or incompatible values.",

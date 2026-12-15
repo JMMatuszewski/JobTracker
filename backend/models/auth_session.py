@@ -30,6 +30,8 @@ class AuthSession(Base):
         nullable=False,
     )
 
+    remember_me: Mapped[bool] = mapped_column(default=False, server_default="0")
+
     refresh_token_hash: Mapped[str] = mapped_column(
         String(64),
         unique=True,

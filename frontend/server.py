@@ -1,13 +1,17 @@
 import logging
 from pathlib import Path
+from secrets import token_bytes
+from urllib.parse import urlsplit
 
 from bokeh.application import Application
 from bokeh.application.handlers import ScriptHandler
 from bokeh.server.server import Server
+from tornado.ioloop import PeriodicCallback
 from tornado.web import StaticFileHandler
 
-from backend.core.config import get_settings
+from backend.core.config import Environment, get_settings
 from backend.core.logging import configure_logging
+from frontend.auth import Account, BrowserAuth, purge
 from frontend.pages.playground.handlers import PlaygroundNetwork, PlaygroundPage, PlaygroundPopup
 
 logger = logging.getLogger(__name__)
@@ -24,8 +28,22 @@ def main() -> None:
         )
     )
 
+    origin = urlsplit(settings.origin)
+    if (
+        not origin.hostname
+        or origin.path
+        or origin.query
+        or origin.fragment
+        or origin.username
+        or origin.scheme not in ("http", "https")
+        or (settings.environment == Environment.PRODUCTION and origin.scheme != "https")
+    ):
+        raise ValueError(
+            "Configure PUBLIC_ORIGIN with the exact frontend origin (HTTPS in production)"
+        )
     patterns = [
-        (r"/calendar/(.*)", StaticFileHandler, {"path": str(Path(__file__).with_name("calendar"))})
+        (r"/account/(login|register|password|logout|expired|registered)", Account),
+        (r"/calendar/(.*)", StaticFileHandler, {"path": str(Path(__file__).with_name("calendar"))}),
     ]
     if settings.playground_enabled:
         patterns += [
@@ -39,11 +57,15 @@ def main() -> None:
         extra_patterns=patterns,
         address=settings.frontend_host,
         port=settings.frontend_port,
-        allow_websocket_origin=[
-            f"{settings.frontend_host}:{settings.frontend_port}",
-        ],
+        allow_websocket_origin=[origin.netloc],
+        auth_provider=BrowserAuth(),
+        sign_sessions=True,
+        secret_key=token_bytes(32),
+        include_headers=[],
+        include_cookies=[],
     )
 
+    PeriodicCallback(purge, 60000).start()
     server.start()
 
     logger.info("Frontend server started at %s", settings.frontend_url)
