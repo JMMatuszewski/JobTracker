@@ -1,10 +1,11 @@
 """Structured Bokeh editors for offers and recruitment events."""
 
-from bokeh.layouts import column, row
+from bokeh.layouts import column
 from bokeh.models import CheckboxGroup, Div, Select, TextAreaInput, TextInput
 
 from frontend.components.event_times import TimeFields
 from frontend.components.suggestions import Tags, search_input
+from frontend.components.ui import identified, toolbar
 
 OPTIONS = {
     "company_type": ["unknown", "direct employer", "recruitment agency", "outsourcing"],
@@ -40,11 +41,61 @@ def build_editor(defaults, record, submit, message, button, *, offers=None, sugg
     suggestions = suggestions or {}
     offer_ids = {label: oid for oid, label in (offers or [])}
     widgets = {}
-    fields = []
+    sections = (
+        {
+            "General information": [
+                "title",
+                "url",
+                "source",
+                "publication_date",
+                "expiration_date",
+                "description",
+            ],
+            "Company and location": [
+                "company",
+                "company_type",
+                "client_company",
+                "location",
+                "address",
+            ],
+            "Requirements and technologies": [
+                "english",
+                "experience_years",
+                "categories",
+                "seniorities",
+                "required_technologies",
+                "optional_technologies",
+            ],
+            "Employment conditions": ["work_arrangements", "employment_types", "recruitment_mode"],
+            "Salary contracts": ["contracts"],
+            "Application tracking": ["status", "availability", "attractiveness", "chance"],
+            "Notes": ["notes"],
+        }
+        if "contracts" in defaults
+        else {
+            "Event details": ["offer_id", "title", "kind", "status"],
+            "Schedule in Europe/Warsaw": ["start", "end"],
+            "Meeting and contact": [
+                "mode",
+                "meeting_url",
+                "address",
+                "contact_person",
+                "email",
+                "phone",
+            ],
+            "Preparation and feedback": ["preparation", "feedback"],
+        }
+    )
+    groups = {key: [] for key in defaults}
     contracts = []
     for key, default in defaults.items():
+        fields = groups[key]
         value = record.get(key, default)
         title = key.replace("_", " ").title()
+        if key in ("title", "company", "url"):
+            title = ("URL" if key == "url" else title) + " *"
+        if key in ("publication_date", "expiration_date"):
+            title += " (YYYY-MM-DD)"
         if key == "contracts":
             continue
         if key in ("start", "end"):
@@ -55,11 +106,11 @@ def build_editor(defaults, record, submit, message, button, *, offers=None, sugg
         if key == "offer_id":
             widget = search_input(
                 key,
-                "Job offer (search title or company)",
+                "Job offer * (search title or company)",
                 list(offer_ids),
                 dict(offers).get(str(value), ""),
             )
-            widget.width = 470
+            widget.width = 320
             widget.min_characters = 0
         elif key in ("company", "client_company", "location"):
             widget = search_input(
@@ -73,7 +124,7 @@ def build_editor(defaults, record, submit, message, button, *, offers=None, sugg
             widget = CheckboxGroup(
                 labels=labels, active=[i for i, label in enumerate(labels) if label in value]
             )
-            fields.append(Div(text=f"<b>{title}</b>"))
+            widget.html_attributes = {"aria-label": title}
         elif key in OPTIONS or key == "status":
             options = OPTIONS.get(key) or (
                 OFFER_STATUS if "contracts" in defaults else EVENT_STATUS
@@ -89,10 +140,10 @@ def build_editor(defaults, record, submit, message, button, *, offers=None, sugg
             widget = TextAreaInput(title=title, value=str(value or ""), rows=4)
         else:
             widget = TextInput(title=title, value="" if value is None else str(value))
-        widget.html_attributes = {"data-testid": "field-" + key}
+        widget.html_attributes = {**widget.html_attributes, "data-testid": "field-" + key}
         widget.name = key
         widgets[key] = widget
-        fields.append(widget)
+        fields.append(column(Div(text=f"<b>{title}</b>"), widget) if key in GROUPS else widget)
     if "required_technologies" in widgets:
         required = widgets["required_technologies"]
         optional = widgets["optional_technologies"]
@@ -123,7 +174,13 @@ def build_editor(defaults, record, submit, message, button, *, offers=None, sugg
             contracts.remove(controls)
             contract_panel.children.remove(line)
 
-        line = row(*controls.values(), button("Remove contract", remove))
+        for key, control in controls.items():
+            control.html_attributes = {"data-testid": "contract-" + key}
+        line = toolbar(
+            *controls.values(),
+            button("Remove contract", remove),
+            html_attributes={"data-testid": "contract-row"},
+        )
         contracts.append(controls)
         contract_panel.children.append(line)
 
@@ -174,11 +231,34 @@ def build_editor(defaults, record, submit, message, button, *, offers=None, sugg
     if "contracts" in defaults:
         for item in record.get("contracts", []):
             add_contract(item)
-        fields.extend(
+        groups["contracts"].extend(
             [
-                Div(text="<h3>Salary and contracts</h3>"),
                 contract_panel,
                 button("Add contract", lambda: add_contract()),
             ]
         )
-    return column(*fields, button("Save", save, "primary"), sizing_mode="stretch_width")
+    panels = [Div(text="Fields marked * are required. Other fields are optional or have defaults.")]
+    for title, keys in sections.items():
+        items = [item for key in keys for item in groups[key]]
+        panels.append(
+            column(
+                Div(text=f"<h3>{title}</h3>"),
+                toolbar(*items)
+                if keys != ["contracts"]
+                else column(*items, sizing_mode="stretch_width"),
+                styles={
+                    "background": "white",
+                    "padding": "12px",
+                    "border-radius": "10px",
+                    "border": "1px solid #dbe5ed",
+                },
+                sizing_mode="stretch_width",
+            )
+        )
+    return column(
+        *panels,
+        button("Save", save, "primary"),
+        spacing=10,
+        **identified("offer_editor" if "contracts" in defaults else "event_editor"),
+        sizing_mode="stretch_width",
+    )

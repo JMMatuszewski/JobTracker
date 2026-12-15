@@ -12,6 +12,7 @@ from frontend.api.session import SessionAPI
 from frontend.components.attachments import attachment_panel
 from frontend.components.editors import build_editor
 from frontend.components.event_times import ZONE, display
+from frontend.components.ui import empty, identified, selection_actions, toolbar
 
 EVENT_FIELDS = {
     "offer_id": 0,
@@ -96,7 +97,7 @@ def recruitment_page(
     mode = "Table" if upcoming else "Calendar"
     offers = {}
     events = {}
-    warning = column(name="schedule_warning", sizing_mode="stretch_width")
+    warning = column(**identified("schedule_warning"), sizing_mode="stretch_width")
     heading = Div(text="<h2>Recruitment</h2>All times in Europe/Warsaw")
 
     if upcoming:
@@ -115,6 +116,8 @@ def recruitment_page(
             for item in records:
                 item["offer"] = offers.get(item["offer_id"], "Unavailable offer")
                 events[str(item["id"])] = item
+            if state.get("selected") not in events:
+                state.pop("selected", None)
             render(mode)
             if notice:
                 message.text = notice
@@ -133,7 +136,7 @@ def recruitment_page(
                 warning.children = [
                     Div(
                         text="<b>Overlapping event</b> - Save this time anyway?",
-                        html_attributes={"data-testid": "overlap-warning"},
+                        html_attributes={"data-testid": "overlap-warning", "role": "alert"},
                     ),
                     row(
                         button(
@@ -145,6 +148,7 @@ def recruitment_page(
 
         def saved(record):
             state["date"] = record["start"]
+            state["selected"] = str(record["id"])
             refresh("Event rescheduled." if method == "PATCH" else "Event saved.")
 
         run(
@@ -164,6 +168,8 @@ def recruitment_page(
             "end": (start + timedelta(hours=1)).isoformat(),
         }
         eid = record.get("id")
+        if eid:
+            state.update(selected=str(eid), date=record["start"])
         path = f"recruitment/{eid}"
 
         def submit(payload):
@@ -185,7 +191,7 @@ def recruitment_page(
             show(
                 heading,
                 button("Back to editor", editor),
-                Div(name="event_history", text="".join(lines) or "No recorded changes."),
+                Div(**identified("event_history"), text="".join(lines) or "No recorded changes."),
             )
 
         def files():
@@ -232,7 +238,7 @@ def recruitment_page(
             heading,
             Div(
                 text="Delete this event and its attachments? " + escape(record["title"]),
-                name="delete_confirmation",
+                **identified("delete_confirmation"),
             ),
             row(
                 button("Confirm delete", confirm, "danger"), button("Cancel", lambda: render(mode))
@@ -260,10 +266,16 @@ def recruitment_page(
         nonlocal mode
         mode = view
         warning.children = []
-        controls = row(
-            button("Calendar", lambda: render("Calendar")),
-            button("Table", lambda: render("Table")),
-            button("Add event", edit, "primary"),
+        add = button("Add event", edit, "primary")
+        add.disabled = not offers
+        controls = toolbar(
+            button(
+                "Calendar",
+                lambda: render("Calendar"),
+                "primary" if mode == "Calendar" else "default",
+            ),
+            button("Table", lambda: render("Table"), "primary" if mode == "Table" else "default"),
+            add,
             button("Refresh", refresh),
         )
         if upcoming:
@@ -280,21 +292,41 @@ def recruitment_page(
             rows = [dict(e, start=display(e["start"]), end=display(e["end"])) for e in records]
             source, grid = table(rows, ["id", "offer", "title", "kind", "status", "start", "end"])
             grid.name = "recruitment_table"
+            grid.html_attributes = {"data-testid": "recruitment-table"}
+
+            def remember(attr, old, new):
+                if len(new) == 1:
+                    event = records[new[0]]
+                    state.update(selected=str(event["id"]), date=event["start"])
+                else:
+                    state.pop("selected", None)
+
+            source.selected.on_change("indices", remember)
+            if state.get("selected") in events:
+                source.selected.indices = [list(events).index(state["selected"])]
 
             def selected(callback):
-                if source.selected.indices:
+                if len(source.selected.indices) == 1:
                     callback(records[source.selected.indices[0]])
                 else:
                     message.text = "Select an event first."
 
+            actions = [
+                button("Edit event", lambda: selected(edit)),
+                button("Delete event", lambda: selected(remove), "danger"),
+            ]
+            selection_actions(source, actions, [])
             panel = column(
-                row(
-                    button("Edit event", lambda: selected(edit)),
-                    button("Delete event", lambda: selected(remove), "danger"),
-                ),
-                grid,
+                toolbar(*actions),
+                grid if records else empty("No events in this view.", "events_empty"),
                 sizing_mode="stretch_width",
             )
-        show(heading, controls, warning, panel)
+        show(
+            heading,
+            controls,
+            warning,
+            *([Div(text="Create a job offer to schedule an event.")] if not offers else []),
+            panel,
+        )
 
     refresh()

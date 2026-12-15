@@ -43,3 +43,13 @@ Backend services separate SQL history milestones, cohort retrieval, dashboard ag
 ## Batch I - browser authentication
 
 [AUTHENTICATION.md](AUTHENTICATION.md) supersedes the earlier document-only cookie design. Same-origin Tornado forms and a Bokeh AuthProvider connect one HttpOnly browser handle to a process-local credential pair. Each document uses a private HTTPX client and shares the login's serialization lock. The initial authenticated load waits for DocumentReady. FastAPI owns identity, authorization, absolute expiry and atomic refresh rotation. Direct API mutations require the X-JobTracker header with value api. The launcher's frontend readiness probe uses /account/login. Deploy one frontend process and keep the API private.
+
+## Batch J - presentation and view lifecycle
+
+The account bridge serves script-free native forms. The Bokeh application uses one root, banner, navigation row, live notification and content column per document. frontend/components/ui.py provides the document theme, identifiers, wrapping toolbars, comparison panels, empty states and selection-dependent actions. Widget stylesheets reach the relevant shadow roots. The calendar and upload frames have their own stylesheets. Existing plot sources, statistics, ownership checks and credential transport are unchanged.
+
+Navigation replaces the body and resets the scroll position. Entering a main view again starts fresh. Dashboard actions may supply a cohort or upcoming-event filter. Offer list filters, sort, page size and column choices survive editor and CSV round trips within that visit. An empty column choice restores Title. Changing query controls clears the result and selection until Search. Pages and reloads start unselected. Validation retains the editor while leaving it discards unsaved work. Analytics tabs load on demand and retain supported choices across filter refreshes within the visit.
+
+Recruitment keeps the active event ID and view date across Table, Calendar and the editor until the event disappears or the user leaves the page. A selected event receives an outline and aria-current in the frame. The table enables actions for a single record. Event history and attachments return to the same editor. Calendar navigation and data reloads preserve the Warsaw display rules.
+
+The asynchronous request runner marks the navigation and body busy and inert during work. The server also gates callbacks while busy and ignores disabled or detached shared buttons. Cleanup closes the document client. Confirmations are inline within Bokeh. The playground uses a separate native dialog. See [UI_LOCATORS.md](UI_LOCATORS.md).

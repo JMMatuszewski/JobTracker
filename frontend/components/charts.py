@@ -7,13 +7,11 @@ from bokeh.layouts import column
 from bokeh.models import ColumnDataSource, DataTable, Div, Select, TableColumn
 from bokeh.plotting import figure
 
+from frontend.components.ui import FONT, identified
+
 BLUE = "#2069a7"
 TEAL = "#09857d"
 TOOLS = "pan,wheel_zoom,box_zoom,tap,box_select,reset,save,hover"
-
-
-def identified(name: str) -> dict:
-    return {"name": name, "html_attributes": {"data-testid": name.replace("_", "-")}}
 
 
 def choice(
@@ -43,11 +41,12 @@ def grid(data: ColumnDataSource, fields: list[str], key: str, height: int = 230)
     return DataTable(
         **identified(key),
         source=data,
+        autosize_mode="none" if len(fields) > 6 else "fit_columns",
         index_position=None,
         height=height,
         sizing_mode="stretch_width",
         columns=[
-            TableColumn(field=k, title=k.replace("_", " ").title().replace("Pct", "%"))
+            TableColumn(field=k, width=154, title=k.replace("_", " ").title().replace("Pct", "%"))
             for k in fields
         ],
     )
@@ -69,6 +68,14 @@ def chart(key: str, title: str, tips: list[tuple], **options: Any):
     )
     plot.toolbar.autohide = False
     plot.title.text_color = "#17334b"
+    plot.title.text_font = FONT
+    plot.title.text_font_size = "15px"
+    plot.axis.axis_label_text_font_style = "normal"
+    plot.axis.major_label_text_color = "#324d65"
+    plot.axis.axis_label_text_color = "#18354c"
+    plot.grid.grid_line_color = "#e5edf3"
+    plot.min_border = 14
+    plot.styles = {"border": "1px solid #d5e0ea", "border-radius": "8px"}
     plot.outline_line_color = None
     return plot
 

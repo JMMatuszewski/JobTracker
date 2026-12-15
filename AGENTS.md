@@ -1,2 +1,6 @@
 # JobTracker agent instructions
 Read docs/PROJECT_SPECIFICATION.md, ARCHITECTURE.md, DEVELOPMENT_STATUS.md and TESTING_STRATEGY.md before changing code. Preserve user ownership, environment isolation and existing migrations. Never read or expose .env secrets. Do not generate automated tests unless the user explicitly requests them; this is a learning project. Use uv, Ruff, typed Python and small root-cause fixes. Do not remove features to hide errors. Report incomplete work and update status. Never reset development or production databases. Use testing for destructive checks. Keep Bokeh and FastAPI separate; frontend accesses data only through API. No blocking network calls in Bokeh document callbacks.
+
+## Stage II handoff
+
+Read docs/STAGE_II_READINESS.md and docs/UI_LOCATORS.md before automation or UI work. The user writes representative pytest and Playwright work. Provide review and guidance unless explicitly asked for implementation. Preserve public locator names and document any intentional changes. Always set ENVIRONMENT=testing for manual verification, including Alembic. Obtain explicit permission before any testing reset. Never capture credentials, cookie values or authentication payloads in diagnostics.

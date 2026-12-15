@@ -2,7 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Upload attachment</title>
-<style>body{font:14px system-ui;margin:4px}input{max-width:100%}button{padding:5px 12px}</style>
+<style>body{font:14px system-ui;margin:4px;color:#15344e}input{max-width:100%}
+button,input::file-selector-button{padding:6px 12px;background:white;border-radius:6px;border:1px solid #aebfce;color:#15344e;font-weight:600;cursor:pointer}
+button{color:white;background:#08675f}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #1476bd;outline-offset:2px}
+#progress{color:#8e2033;font-weight:600}</style>
 <label>Attachment (10 MiB max) <input type="file" id="file" data-testid="attachment-file"></label>
 <button id="upload" data-testid="attachment-upload">Upload</button>
 <div role="status" id="progress"></div>

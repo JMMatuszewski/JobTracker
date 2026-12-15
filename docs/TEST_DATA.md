@@ -20,3 +20,7 @@ When explicitly selected, the extension adds tester offers 701 through 707. Filt
 ## Batch I authentication
 
 Existing seed identities and passwords are unchanged. Apply migration 91dc120abef1 before starting the servers. No reset is required. Use separate disposable registrations for password and activation checks. See [AUTHENTICATION.md](AUTHENTICATION.md) for short lifetime overrides, login limits and the required header on direct API mutations.
+
+## Batch J and isolated work
+
+No seed identities, primary keys, profiles, upload cleanup rules or migration expectations changed. See [STAGE_II_READINESS.md](STAGE_II_READINESS.md) for optional reset commands and isolated startup. A new port in the same checkout still uses the same testing database. Prefer a disposable checkout, unique ports, a separate browser context and private settings for an independent run. Use fresh testing accounts for permission and mutation work. A normal startup does not require reseeding.

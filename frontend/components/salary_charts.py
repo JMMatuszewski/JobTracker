@@ -1,4 +1,4 @@
-from bokeh.layouts import column, row
+from bokeh.layouts import column
 from bokeh.models import BooleanFilter, CDSView, Div
 
 from frontend.components.charts import (
@@ -8,12 +8,12 @@ from frontend.components.charts import (
     chart,
     choice,
     grid,
-    identified,
     note,
     source,
     table,
     timeline,
 )
+from frontend.components.ui import comparison, identified
 
 
 def distribution(group: dict, unit: str):
@@ -57,7 +57,9 @@ def distribution(group: dict, unit: str):
             x0=field, x1=field, y0=0.28, y1=0.72, source=summary, color="#17334b", line_width=3
         )
     box.scatter(x="median", y=0.5, size=10, color="#17334b", source=summary)
-    return row(hist, box, sizing_mode="stretch_width")
+    hist.xaxis.major_label_orientation = 0.55
+    box.xaxis.major_label_orientation = 0.55
+    return comparison(hist, box)
 
 
 def experience(group: dict, unit: str):

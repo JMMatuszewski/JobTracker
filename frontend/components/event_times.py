@@ -20,7 +20,7 @@ class TimeFields:
         dt = local(value)
         self.label = key.title()
         self.day = DatePicker(
-            name=key + "_date", title=self.label + " date", value=dt.date(), width=160
+            name=key + "_date", title=self.label + " date *", value=dt.date(), width=160
         )
 
         def unit(name: str, count: int, value: int) -> Select:

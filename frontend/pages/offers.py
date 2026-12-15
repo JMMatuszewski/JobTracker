@@ -2,14 +2,15 @@ from collections.abc import Callable
 from html import escape
 from math import ceil
 
-from bokeh.layouts import column, row
-from bokeh.models import Div, Select, Toggle
+from bokeh.layouts import column
+from bokeh.models import CheckboxGroup, Div, Select, Toggle
 
 from frontend.api.session import SessionAPI
 from frontend.components.downloads import download_channel
 from frontend.components.editors import GROUPS, OFFER_STATUS, OPTIONS, build_editor
 from frontend.components.offer_csv import download_csv, import_page
 from frontend.components.suggestions import search_input
+from frontend.components.ui import empty, identified, selection_actions, toolbar
 from frontend.pages.dashboard import INDICATORS
 
 OFFER_FIELDS = {
@@ -57,7 +58,48 @@ def offers_page(
     download = download_channel()
     filters = {}
     choices = {}
-    width = 190
+    width = 164
+    fields = [
+        "id",
+        "title",
+        "company",
+        "location",
+        "status",
+        "availability",
+        "attractiveness",
+        "chance",
+        "publication_date",
+        "expiration_date",
+        "source",
+        "english",
+        "experience_years",
+        "recruitment_mode",
+        "url",
+    ]
+    columns = CheckboxGroup(
+        labels=[k.replace("_", " ").title() for k in fields],
+        active=list(range(8)),
+        inline=True,
+        stylesheets=[
+            ".bk-input-group.bk-inline {display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:7px;color:#23455b;font:14px system-ui}"
+        ],
+        visible=False,
+        sizing_mode="stretch_width",
+        **identified("offer_columns"),
+    )
+    visibility = Toggle(label="Columns", **identified("toggle_columns"))
+    visibility.on_change("active", lambda attr, old, new: setattr(columns, "visible", new))
+    current_grid = None
+
+    def configure_columns(attr, old, new):
+        if not new:
+            columns.active = [1]
+            return
+        if current_grid is not None:
+            for index, col in enumerate(current_grid.columns):
+                col.visible = index in new
+
+    columns.on_change("active", configure_columns)
 
     def choose(key, title, options):
         return Select(
@@ -79,9 +121,9 @@ def offers_page(
         [
             ("newest", "Newest"),
             ("oldest", "Oldest"),
-            ("title", "Title"),
-            ("company", "Company"),
-            ("expiration", "Expiration"),
+            ("title", "Title A to Z"),
+            ("company", "Company A to Z"),
+            ("expiration", "Expiry, earliest first"),
         ],
     )
     for key, title in (
@@ -148,28 +190,20 @@ def offers_page(
             show(
                 Div(text="<h2>Job offers</h2>"),
                 download,
-                row(
-                    filters["q"],
-                    filters["status"],
-                    filters["availability"],
-                    filters["location"],
-                    filters["contract"],
-                ),
-                row(
-                    filters["category"],
-                    filters["seniority"],
-                    filters["arrangement"],
-                    filters["technology"],
-                    sort,
-                ),
-                row(
-                    filters["focus"],
+                toolbar(
+                    button("Add offer", edit, "primary"),
+                    button("Import CSV", lambda: import_page(api, run, show, button, main)),
                     deleted,
+                    visibility,
+                ),
+                columns,
+                toolbar(
+                    *filters.values(),
+                    sort,
                     size,
                     button("Search", load, "primary"),
                     button("Clear filters", clear),
-                    button("Add offer", edit, "primary"),
-                    button("Import CSV", lambda: import_page(api, run, show, button, main)),
+                    **identified("offer_filters"),
                 ),
                 results,
             )
@@ -193,7 +227,9 @@ def offers_page(
 
     def history(record):
         def ready(data):
-            show(button("Back", main), table(data, ["status", "notes", "created_at"])[1])
+            grid = table(data, ["status", "notes", "created_at"])[1]
+            grid.html_attributes = {"data-testid": "offer-history"}
+            show(Div(text="<h2>Status history</h2>"), button("Back", main), grid)
 
         run(lambda: api.request("GET", f"job-offers/{record['id']}/history"), ready)
 
@@ -203,20 +239,12 @@ def offers_page(
         edit(copy)
 
     def render(records, total, last, params):
+        nonlocal current_grid
         trash = params["deleted"]
-        source, grid = table(
-            records,
-            [
-                "id",
-                "title",
-                "company",
-                "location",
-                "status",
-                "availability",
-                "attractiveness",
-                "chance",
-            ],
-        )
+        source, grid = table(records, fields)
+        current_grid = grid
+        configure_columns("", [], columns.active)
+        grid.height = min(430, 62 + 32 * len(records))
         grid.name = "job_offers_table"
         grid.html_attributes = {"data-testid": "job-offers-table"}
         grid.selectable = "checkbox"
@@ -273,8 +301,11 @@ def offers_page(
                     else f"Move {len(rows)} offers to deleted records?"
                 )
                 confirm.children = [
-                    Div(text=escape(text), html_attributes={"data-testid": "bulk-confirmation"}),
-                    row(
+                    Div(
+                        text=escape(text),
+                        html_attributes={"data-testid": "bulk-confirmation", "role": "alert"},
+                    ),
+                    toolbar(
                         button("Confirm delete", apply, "danger"),
                         button("Cancel", lambda: setattr(confirm, "children", [])),
                     ),
@@ -282,23 +313,21 @@ def offers_page(
             else:
                 apply()
 
-        actions = [
+        single_actions = [
             button("Edit", lambda: single(edit)),
             button("Duplicate", lambda: single(duplicate)),
             button("History", lambda: single(history)),
         ]
         if trash:
-            actions.extend(
-                [
-                    button("Restore", lambda: bulk("restore")),
-                    button("Permanently delete", lambda: bulk("permanent"), "danger"),
-                ]
-            )
+            bulk_actions = [
+                button("Restore", lambda: bulk("restore")),
+                button("Permanently delete", lambda: bulk("permanent"), "danger"),
+            ]
         else:
-            actions.append(button("Delete", lambda: bulk("delete"), "danger"))
+            bulk_actions = [button("Delete", lambda: bulk("delete"), "danger")]
         status = choose("bulk_status", "New status", OFFER_STATUS)
         availability = choose("bulk_availability", "New availability", OPTIONS["availability"])
-        updates = row(
+        updates = toolbar(
             status,
             button("Change status", lambda: bulk("status", status=status.value)),
             availability,
@@ -312,29 +341,41 @@ def offers_page(
         following = button("Next", lambda: load(page + 1))
         following.disabled = page >= last
         scope = "Deleted" if trash else "Active list"
+        selected_export = button("Export selected", export_selected)
+        clear_selection = button("Clear selection", lambda: setattr(source.selected, "indices", []))
+        select_page = button(
+            "Select page", lambda: setattr(source.selected, "indices", list(range(len(records))))
+        )
+        select_page.disabled = not records
+        selection_actions(
+            source,
+            single_actions,
+            [*bulk_actions, *updates.children, selected_export, clear_selection],
+        )
         results.children = [
-            row(
+            toolbar(
                 previous,
                 Div(
-                    text=f"{scope} | {total} matching | Page {page + 1} of {last + 1}",
+                    text=f"{scope} | {total} matching | Page {page + 1} of {last + 1} | {escape(dict(sort.options)[params['sort']])}",
                     name="page_info",
                     html_attributes={"data-testid": "page-info"},
                 ),
                 following,
             ),
-            grid,
-            row(
-                button(
-                    "Select page",
-                    lambda: setattr(source.selected, "indices", list(range(len(records)))),
-                ),
-                button("Clear selection", lambda: setattr(source.selected, "indices", [])),
+            grid
+            if records
+            else empty("No matching offers. Clear the filters or add an offer.", "offers_empty"),
+            toolbar(
+                select_page,
+                clear_selection,
                 count,
-                *actions,
+                *single_actions,
+                *bulk_actions,
             ),
             confirm,
             updates,
-            row(
+            Div(text="<h3>CSV export</h3>"),
+            toolbar(
                 button(
                     "Export all deleted" if trash else "Export all",
                     lambda: download_csv(api, run, download, {"filters": {"deleted": trash}}),
@@ -342,11 +383,13 @@ def offers_page(
                 button(
                     "Export filtered", lambda: download_csv(api, run, download, {"filters": params})
                 ),
-                button("Export selected", export_selected),
+                selected_export,
             ),
         ]
 
     def invalidate(attr, old, new):
+        nonlocal current_grid
+        current_grid = None
         results.children = []
         message.text = "Apply the new filters with Search."
 

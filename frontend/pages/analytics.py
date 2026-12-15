@@ -14,7 +14,6 @@ from frontend.components.charts import (
     chart,
     choice,
     grid,
-    identified,
     note,
     source,
     table,
@@ -23,6 +22,7 @@ from frontend.components.charts import (
 from frontend.components.editors import GROUPS, OFFER_STATUS, OPTIONS
 from frontend.components.salary_charts import salary_panel
 from frontend.components.suggestions import search_input
+from frontend.components.ui import comparison, identified, toolbar
 
 
 def market_panel(report: dict):
@@ -37,7 +37,7 @@ def market_panel(report: dict):
     split = choice("demand_dimension", "Compare demand by", ["categories", "seniorities"])
     left = choice("demand_left", "First group", [])
     right = choice("demand_right", "Second group", [])
-    controls = row(split, left, right)
+    controls = toolbar(split, left, right)
     updating = False
 
     def compare():
@@ -198,10 +198,9 @@ def performance_panel(report: dict):
             "Stages count unique offers ever observed. Skipped stages are not inferred, so counts can increase. Current status is shown separately.",
             "funnel_note",
         ),
-        row(
+        comparison(
             bars("funnel", "Observed stages", stages),
             bars("current_status", "Current status", current),
-            sizing_mode="stretch_width",
         ),
         note(
             "Only stages after the first Applied record count toward conversions. Percentages use all recorded applications in this sample.",
@@ -267,8 +266,8 @@ def ratings_panel(report: dict):
             "Estimated chance uses a 1-5 rating scale. Larger circles represent more offers at the same pair of ratings.",
             "ratings_note",
         ),
-        row(distribution("attractiveness"), distribution("chance"), sizing_mode="stretch_width"),
-        row(plot, grid(data, fields, "rating_table", 340), sizing_mode="stretch_width"),
+        comparison(distribution("attractiveness"), distribution("chance")),
+        comparison(plot, grid(data, fields, "rating_table", 340)),
         outcomes_panel(r["groups"], "ratings"),
         sizing_mode="stretch_width",
     )
@@ -371,9 +370,13 @@ def analytics_page(
         Div(
             text="<h2>Analytics</h2>Dates are inclusive UTC calendar dates. Missing dates are excluded only when a bound is set."
         ),
-        row(*(fields[k] for k in ("date_basis", "start_date", "end_date", "company", "location"))),
-        row(*(fields[k] for k in ("category", "seniority", "contract", "arrangement", "status"))),
-        row(
+        toolbar(
+            *(fields[k] for k in ("date_basis", "start_date", "end_date", "company", "location"))
+        ),
+        toolbar(
+            *(fields[k] for k in ("category", "seniority", "contract", "arrangement", "status"))
+        ),
+        toolbar(
             *(
                 fields[k]
                 for k in (

@@ -38,6 +38,7 @@ const calendar = new FullCalendar.Calendar(document.getElementById("calendar"), 
   dayMaxEvents: true, eventDisplay: "block", scrollTime: "08:00:00",
   headerToolbar: {left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay"},
   events: config.events.map(e => ({...e, color: colors[e.status]})),
+  eventClassNames: ({event}) => event.id === config.selected ? ["current-event"] : [],
   eventClick: ({event}) => send({type: "edit", id: event.id}),
   dateClick: info => slot(info.date, null, info.allDay),
   select: info => slot(info.start, info.end, info.allDay),
@@ -45,6 +46,8 @@ const calendar = new FullCalendar.Calendar(document.getElementById("calendar"), 
   eventDidMount({el,event}) {
     el.dataset.testid = "event-" + event.id;
     el.title = event.title + " (" + event.extendedProps.status + ")";
+    el.setAttribute("aria-label", el.title);
+    if (event.id === config.selected) el.setAttribute("aria-current","true");
   },
   datesSet({view}) {
     for (const name of ["prev","next","today","dayGridMonth","timeGridWeek","timeGridDay"]) {

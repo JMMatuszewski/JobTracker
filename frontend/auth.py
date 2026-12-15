@@ -87,11 +87,13 @@ class Account(RequestHandler):
                 self.clear_cookie(cookie, secure=secure, httponly=True, samesite="Strict")
             self.render_form("login", "Session expired or revoked. Please sign in again.", True)
         elif action == "registered":
-            self.render_form("login", "Account created. Please sign in.")
+            self.render_form("login", "Account created. Please sign in.", registered=True)
         else:
             self.render_form(action)
 
-    def render_form(self, action: str, message: str = "", expired: bool = False) -> None:
+    def render_form(
+        self, action: str, message: str = "", expired: bool = False, *, registered: bool = False
+    ) -> None:
         title = {
             "login": "Login",
             "register": "Create account",
@@ -129,18 +131,24 @@ class Account(RequestHandler):
             fields.append("This signs you out on all devices.")
         link = {
             "login": '<a data-testid="register" href="/account/register">Register</a>',
-            "register": '<a href="/account/login">Back to login</a>',
-        }.get(action, '<a href="/">Cancel</a>')
-        key = "session-expired" if expired else "auth-error"
-        self.write(f"""<!doctype html><meta charset="utf-8"><title>JobTracker | {title}</title>
-        <style>body{{font:16px system-ui;color:#17334b;margin:6vh auto;max-width:26rem;padding:1rem}}
-        label,button,input:not([type=checkbox]){{display:block;margin:10px 0}}
-        input,button{{font:inherit;padding:.45rem}}input:not([type=checkbox]){{width:95%}}
-        button{{background:#17334b;color:white;border:0;border-radius:4px;padding:.6rem 1rem}}
-        [role=alert]{{color:#983220}}</style><h1>JobTracker</h1><h2>{title}</h2>
-        <div role="alert" data-testid="{key}">{escape(message)}</div>
+            "register": '<a data-testid="back-to-login" href="/account/login">Back to login</a>',
+        }.get(action, '<a data-testid="cancel" href="/">Cancel</a>')
+        key = "session-expired" if expired else "registered" if registered else "auth-error"
+        self.write(f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>JobTracker | {title}</title>
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>*{{box-sizing:border-box}}html{{background:#f4f7fa}}body{{font:15px/1.5 system-ui;color:#15344e;margin:7vh auto;max-width:29rem;padding:14px}}
+        main{{padding:22px 26px;background:white;border-radius:12px;border:1px solid #d5e0ea}}
+        h1{{margin:0 0 16px;font-size:21px}}h2{{margin:0 0 18px;font-size:25px}}
+        label,button,input:not([type=checkbox]){{display:block;margin:8px 0 15px}}
+        input,button{{font:inherit;padding:10px;border:1px solid #aebfce;border-radius:6px}}
+        input:not([type=checkbox]),button{{width:100%}}input{{accent-color:#08675f}}
+        button{{cursor:pointer;background:#08675f;color:white;font-weight:600;border:0}}
+        a{{color:#075e74;font-weight:600}}:focus-visible{{outline:3px solid #1476bd;outline-offset:2px}}
+        [role=alert]:not(:empty){{color:#8e2033;background:#ffedef;border-radius:6px;padding:10px}}
+        [role=status]{{color:#08675f}}</style><h1>JobTracker</h1><main data-testid="page-{action}"><h2>{title}</h2>
+        <div role="{"status" if registered else "alert"}" data-testid="{key}">{escape(message)}</div>
         <form method="post" action="/account/{action}">{"".join(fields)}
-        <button data-testid="{action}-submit">{title}</button></form>{link}""")
+        <button data-testid="{action}-submit">{title}</button></form>{link}</main></html>""")
 
     async def post(self, action: str) -> None:
         if self.request.host.lower() != settings.origin.split("://", 1)[1].lower():

@@ -176,9 +176,9 @@ def import_page(
         channel,
         download,
         Div(
-            text=f'<iframe title="CSV upload" src="/calendar/upload.html?csv#{channel.name}" style="width:100%;height:90px;border:0"></iframe>',
+            text=f'<iframe data-testid="csv-frame" title="CSV upload" src="/calendar/upload.html?csv#{channel.name}" style="width:100%;height:120px;border:0"></iframe>',
             stylesheets=[":host > div {width:100%;}"],
-            height=95,
+            height=125,
             sizing_mode="stretch_width",
         ),
         result,

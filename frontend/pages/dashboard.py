@@ -5,6 +5,7 @@ from bokeh.layouts import column, row
 from bokeh.models import Button, Div
 
 from frontend.components.event_times import display
+from frontend.components.ui import comparison
 
 INDICATORS = {
     "total": "All offers",
@@ -27,9 +28,11 @@ def dashboard_page(data: dict, show: Callable, offers: Callable, recruitment: Ca
         value = len(data[key]) if upcoming else data[key]
         title = "Events in 7 days" if upcoming else INDICATORS[key]
         widget = Button(
-            label=f"{title}   {value}",
+            label=f"{value}  |  {title}",
             name="dashboard_" + key,
-            height=54,
+            height=66,
+            min_width=210,
+            css_classes=["metric"],
             sizing_mode="stretch_width",
             button_type="primary" if value else "default",
             html_attributes={"data-testid": "dashboard-" + key},
@@ -45,7 +48,8 @@ def dashboard_page(data: dict, show: Callable, offers: Callable, recruitment: Ca
     percent = data["conversion"]
     metric = f"{percent:g}%" if percent is not None else "No applications"
     conversion = card("converted")
-    conversion.label = f"Application to offer   {metric}    ({data['converted']} of {data['applied']} applications)"
+    conversion.label = f"Application to offer  |  {metric}  ({data['converted']} of {data['applied']} applications)"
+    conversion.min_width = 280
     conversion.html_attributes = {"data-testid": "dashboard-conversion"}
     recent = "".join(
         f"<p>{display(item['created_at'])} &nbsp; <b>{escape(item['title'])}</b> &middot; {escape(item['status'])}</p>"
@@ -66,17 +70,25 @@ def dashboard_page(data: dict, show: Callable, offers: Callable, recruitment: Ca
             text="<h3>Needs attention</h3>Response is based on recorded progress. JobTracker cannot see email."
         ),
         cards("expiring", "no_response", "high_rated", "upcoming"),
-        row(
+        comparison(
             column(
-                Div(text="<h3>Recent status activity</h3>" + (recent or "No recorded changes.")),
+                Div(
+                    css_classes=["panel"],
+                    sizing_mode="stretch_width",
+                    html_attributes={"data-testid": "recent-activity"},
+                    text="<h3>Recent status activity</h3>" + (recent or "No recorded changes."),
+                ),
                 sizing_mode="stretch_width",
             ),
             column(
                 Div(
-                    text="<h3>Upcoming events</h3>" + (meetings or "No events scheduled this week.")
+                    css_classes=["panel"],
+                    sizing_mode="stretch_width",
+                    html_attributes={"data-testid": "upcoming-events"},
+                    text="<h3>Upcoming events</h3>"
+                    + (meetings or "No events scheduled this week."),
                 ),
                 sizing_mode="stretch_width",
             ),
-            sizing_mode="stretch_width",
         ),
     )

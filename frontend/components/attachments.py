@@ -76,7 +76,11 @@ def attachment_panel(eid: int, api: SessionAPI, run: Callable, button: Callable,
 
         def ask():
             confirm.children = [
-                Div(text=f"Delete {escape(name)}?", name="attachment_confirmation"),
+                Div(
+                    text=f"Delete {escape(name)}?",
+                    name="attachment_confirmation",
+                    html_attributes={"data-testid": "attachment-confirmation"},
+                ),
                 row(
                     button("Confirm attachment deletion", remove, "danger"),
                     button("Cancel", cancel),
@@ -100,8 +104,8 @@ def attachment_panel(eid: int, api: SessionAPI, run: Callable, button: Callable,
         download,
         Div(
             stylesheets=[":host > div {width:100%;}"],
-            text=f'<iframe title="Upload attachment" src="/calendar/upload.html#{upload.name}" style="border:0;width:100%;height:90px"></iframe>',
-            height=94,
+            text=f'<iframe data-testid="attachment-frame" title="Upload attachment" src="/calendar/upload.html#{upload.name}" style="border:0;width:100%;height:120px"></iframe>',
+            height=124,
             sizing_mode="stretch_width",
         ),
         confirm,
