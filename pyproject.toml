@@ -11,6 +11,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
+    "pandas-stubs~=3.1.2",
     "pwdlib[argon2]>=0.4.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -22,6 +23,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "allure-pytest>=2.16.2",
+    "faker>=40.69.0",
+    "freezegun>=1.5.5",
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "pytest-playwright>=0.10.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.7",
 ]
 
@@ -48,3 +58,13 @@ indent-style = "space"
 
 [tool.uv]
 link-mode = "copy"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+pythonpath = ["."]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"

@@ -1,0 +1,106 @@
+JobTracker — Environment reference
+
+1. Available environments
+
+Development: normal local usage; database data/databases/development.db; logs/development/; playground and API documentation enabled; testing-only endpoints and reset disabled.
+
+Testing: manual and automated testing; database data/databases/testing.db; logs/testing/; playground, API documentation and testing-only endpoints enabled; testing reset permitted.
+
+Production: deployment; database data/databases/production.db; logs/production/; playground, API documentation and testing-only endpoints disabled; testing reset blocked. Production HTTPS and reverse-proxy configuration require separate verification.
+
+2. Run in development mode (normal local usage)
+
+From PowerShell in the project directory:
+
+    cd D:\Repos\Python\JobTracker
+    $env:ENVIRONMENT = "development"
+    uv run python run.py
+
+3. Run in testing mode
+
+    $env:ENVIRONMENT = "testing"
+    uv run python run.py
+
+Use this mode for manual acceptance, API integration and Playwright E2E tests. Pure unit tests may not need a running application. Tests that access persistent data must use isolated test resources.
+
+4. Select production mode
+
+    $env:ENVIRONMENT = "production"
+
+This selects production configuration for subsequent processes; it is not a complete deployment procedure. Configure secrets, HTTPS, database migrations and deployment infrastructure before running production. Do not use production for tests.
+
+5. Disable the temporary environment override
+
+Stop JobTracker with Ctrl+C, then execute:
+
+    Remove-Item Env:ENVIRONMENT -ErrorAction SilentlyContinue
+    uv run python run.py
+
+This removes the PowerShell override, not the application’s environment configuration. Pydantic Settings falls back to the .env file (originally ENVIRONMENT=development). Check that file locally if unsure; never share its secrets.
+
+6. Check the selected environment
+
+PowerShell override:
+
+    $env:ENVIRONMENT
+
+Effective application configuration:
+
+    uv run python -c "from backend.core.config import get_settings; s=get_settings(); print(s.environment); print(s.database_url)"
+
+An empty PowerShell value means no override is set, not that the application has no environment.
+
+7. Switch environments safely
+
+Stop the running application with Ctrl+C. Set or remove ENVIRONMENT, verify the effective configuration, then restart. Changes do not affect already-running processes. Environment variables are inherited by child processes and remain set in the current PowerShell session after the application stops. Independently opened terminals may have different settings.
+
+8. Database migrations
+
+Select the intended environment first and verify its database URL:
+
+    uv run alembic current
+    uv run alembic check
+
+If an upgrade is required:
+
+    uv run alembic upgrade head
+
+Migrations target the selected database. Back up valuable data before upgrades.
+
+9. Reset testing data (destructive)
+
+Stop the application first. Only when you intentionally want to replace testing data:
+
+    $env:ENVIRONMENT = "testing"
+    uv run python -m scripts.reset_testing --confirm-reset --today
+    uv run python run.py
+
+This removes existing testing records and attachments and recreates deterministic seed data with dates relative to today. Never use reset as a normal startup step. Selecting testing mode alone does not reset data or isolate individual tests.
+
+10. Temporary authentication overrides
+
+For short authentication checks, stop the app and set:
+
+    $env:ENVIRONMENT = "testing"
+    $env:ACCESS_SECONDS = "10"
+    $env:SESSION_SECONDS = "120"
+    $env:LOGIN_WINDOW_SECONDS = "30"
+    $env:LOGIN_ACCOUNT_LIMIT = "3"
+    uv run python run.py
+
+After checks, stop the app and remove the overrides:
+
+    Remove-Item Env:ACCESS_SECONDS -ErrorAction SilentlyContinue
+    Remove-Item Env:SESSION_SECONDS -ErrorAction SilentlyContinue
+    Remove-Item Env:LOGIN_WINDOW_SECONDS -ErrorAction SilentlyContinue
+    Remove-Item Env:LOGIN_ACCOUNT_LIMIT -ErrorAction SilentlyContinue
+
+Restart in the desired environment. Removing ENVIRONMENT alone does not remove these additional overrides.
+
+11. Automated testing (Stage II)
+
+Initially, start the application in testing mode in one terminal. In the pytest terminal, also select testing if tests import application settings or access test data. Verify the running application’s environment separately: setting ENVIRONMENT in the pytest terminal does not change an already-running server. Future fixtures will manage isolated databases, processes and cleanup. Do not assume testing.db alone provides test-case isolation.
+
+Local application: http://127.0.0.1:5006/ Playground: http://127.0.0.1:5006/playground API docs: http://127.0.0.1:8000/docs
+
+Reference: agreed JobTracker configuration and Batch I/J reports. Latest source configuration was not independently rechecked for this guide. See docs/STAGE_II_READINESS.md, docs/TEST_DATA.md and docs/AUTHENTICATION.md for project-specific details.
