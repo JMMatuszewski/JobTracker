@@ -1,5 +1,15 @@
 # Development status
 
+## Phase II.7 complete (2026-12-22)
+
+The working tree includes sequential Chromium smoke, authentication, navigation, offer and Playground exercises. On Windows in testing, `uv run --no-sync pytest --import-mode=importlib -n 0` with browser recording disabled passed 109 tests in 38.40 seconds with one PytestRemovedIn10Warning concerning base_url. Both ports accepted exclusive binds on follow-up and no application process remained.
+
+### Pre-publication corrections (2026-12-22)
+
+Default pytest collection now uses importlib. Removing duplicate navigation coverage reduced the suite from 109 to 108 tests. Offer tests verify the initial records before filtering and check the saved title and company together after returning from Dashboard.
+
+On Windows, all 108 tests passed in 36.62 seconds with one PytestRemovedIn10Warning concerning base_url. The sequential run used the default import mode, Chromium and one authorized testing reset. Development and production database and attachment metadata matched before and after the run. No application processes remained and both ports accepted exclusive binds. Earlier batch notes below are historical.
+
 ## Phase II.7.5.6 Step F (2026-12-22)
 
 Verified Windows testing-mode startup, teardown, repeated Playwright runs, intentional failure cleanup and occupied-port protection. A simulated frontend startup failure and forced launcher exit also released both ports. The launcher owns a Windows Job Object and handles shutdown signals. Linux execution remains unverified. Pytest reports a deprecation warning for the base_url fixture.

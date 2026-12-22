@@ -44,4 +44,26 @@ Thumbs.db
 !.gitkeep
 
 # Secrets
-/docs/secret_key.txt
+/docs/secret_key*
+*.pem
+*.key
+
+# Local databases and SQLite sidecars
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Local diagnostics, backups and editor settings
+*.log
+*.bak
+*.tmp
+.vscode/

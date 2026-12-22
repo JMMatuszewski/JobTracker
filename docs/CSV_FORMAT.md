@@ -10,6 +10,8 @@ Open **Job offers → Import CSV → Download template** for a header-only file.
 - Maximum import size is 5 MiB (5,242,880 bytes) and 1,000 data records. Split larger exports into files and repeat the header. Empty files, header-only files, invalid UTF-8, NUL bytes, malformed CSV, missing required headers, unsupported headers and duplicate headers prevent the whole import.
 - Omit optional columns or leave cells empty for the normal offer defaults. Do not write the string `null` for blank scalar values. Use a period for decimal fractions, without grouping separators.
 
+The [synthetic rejection fixture](../tests/data/fixtures/verification.csv) uses semicolons and an extra first record. Expect file-level rejection before individual validation of the invalid URL and missing title.
+
 ## Examples
 
 Minimal file

@@ -1,7 +1,7 @@
 # Testing strategy
-Stage I application implementation and basic smoke checks only. Stage II: user writes representative pytest and Playwright tests from assignments without solutions, AI reviews correctness, isolation, flakiness, fixtures, parametrization, locators, auto-waiting, web-first assertions, POM/components, parallel execution, traces and logs; compare reference implementations after user attempts. AI may generate repetitive tests only when requested. Stage III Docker/CI. Do not install test dependencies or populate tests yet.
+Phase II.7 includes sequential unit, SQLite integration, FastAPI and Chromium tests. See [the README](../README.md#run-the-tests) for commands and the mandatory testing reset warning. CI and containerization remain planned for Stage III.
 
-## Starting Stage II
+## Stage II review principles
 
 The user owns representative pytest and Playwright implementations. Keep exercises separate from solutions. Begin with sequential cases in testing and make data ownership, initial state and cleanup explicit. Review assertions against observable results, including the absence of unauthorized changes. Include validation recovery, empty states, owner isolation, role boundaries and session invalidation.
 

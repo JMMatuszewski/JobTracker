@@ -60,6 +60,7 @@ indent-style = "space"
 link-mode = "copy"
 
 [tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
