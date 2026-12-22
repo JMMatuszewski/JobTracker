@@ -1,5 +1,9 @@
 # Development status
 
+## Phase II.7.5.6 Step F (2026-12-22)
+
+Verified Windows testing-mode startup, teardown, repeated Playwright runs, intentional failure cleanup and occupied-port protection. A simulated frontend startup failure and forced launcher exit also released both ports. The launcher owns a Windows Job Object and handles shutdown signals. Linux execution remains unverified. Pytest reports a deprecation warning for the base_url fixture.
+
 Batch A: tracking models and migration, authentication/profile/session/admin endpoints, offer CRUD/history/dictionaries, recruitment CRUD/history/attachment upload/download, basic analytics and controlled network endpoint. Backend security hardening, repository/service extraction, advanced analytics, CSV/bulk operations, attachment cleanup and deterministic seed/reset remain pending. Do not deploy to production.
 
 Batch B: initial Bokeh interface for login/registration, dashboard, offer CRUD/history/duplicate/restore, recruitment CRUD, analytics count charts, profile/password/session management and administration. Per-document asynchronous HTTPX cookie jar; login is scoped to the Bokeh session, not persistent across browser reloads. Remember-me is passed to the backend but browser persistence is not implemented. Complex list fields use JSON text inputs. FullCalendar, attachment UI, autocomplete, advanced charts, polished layout, bulk operations, browser authentication integration and playground remain pending. Syntax compilation and initial Bokeh document construction passed in sandbox Bokeh 3.8.2; live API integration and Ruff were not verified (Ruff unavailable). No automated tests added.

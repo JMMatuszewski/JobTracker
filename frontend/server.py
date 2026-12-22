@@ -1,4 +1,5 @@
 import logging
+import signal
 from pathlib import Path
 from secrets import token_bytes
 from urllib.parse import urlsplit
@@ -66,6 +67,14 @@ def main() -> None:
     )
 
     PeriodicCallback(purge, 60000).start()
+
+    def request_stop(signum, frame) -> None:
+        # Wake the event loop so its normal finally block can stop Bokeh.
+        server.io_loop.add_callback_from_signal(server.io_loop.stop)
+
+    signal.signal(signal.SIGTERM, request_stop)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, request_stop)
     server.start()
 
     logger.info("Frontend server started at %s", settings.frontend_url)
